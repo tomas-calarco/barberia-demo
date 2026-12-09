@@ -1,0 +1,6 @@
+{
+  "name": "barberia-demo",
+  "private": true,
+  "description": "Barbería Oeste: front (front/) y API (back/). Este archivo le dice a Vercel que api/index.js usa import/export (módulos modernos de JavaScript).",
+  "type": "module"
+}
