@@ -1,0 +1,3 @@
+# El panel de barberos es privado: que los buscadores no lo muestren
+User-agent: *
+Disallow: /panel
