@@ -37,18 +37,18 @@ const datosDeSesion = (b) => ({
 // POST /api/panel/login
 rutasPanel.post("/login", async (req, res) => {
   const { usuario, password } = esquemaLogin.parse(req.body);
-  const clave = `${req.ip}|${usuario}`;
-  if (estaBloqueado(clave) || estaBloqueado(req.ip)) {
+  const clave = `login|${req.ip}|${usuario}`;
+  if ((await estaBloqueado(clave)) || (await estaBloqueado(`login|${req.ip}`))) {
     throw new ErrorConEstado(429, "Demasiados intentos. Probá de nuevo en 15 minutos.");
   }
   const barbero = await db.barbero.findUnique({ where: { usuario } });
   const valida = await bcrypt.compare(password, barbero?.passwordHash ?? HASH_FALSO);
   if (!barbero || !valida || !barbero.activo) {
-    sumarIntento(clave);
-    sumarIntento(req.ip);
+    await sumarIntento(clave);
+    await sumarIntento(`login|${req.ip}`);
     throw new ErrorConEstado(401, "Usuario o contraseña incorrectos.");
   }
-  limpiarIntentos(clave);
+  await limpiarIntentos(clave);
   res.cookie(NOMBRE_COOKIE, crearToken(barbero.id), opcionesCookie());
   res.json(datosDeSesion(barbero));
 });

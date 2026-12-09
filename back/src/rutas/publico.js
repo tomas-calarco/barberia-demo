@@ -71,10 +71,10 @@ rutasPublicas.get("/dias", async (req, res) => {
 rutasPublicas.post("/turnos", async (req, res) => {
   // Hasta 5 reservas cada 15 minutos desde la misma conexión, para que nadie llene la agenda con turnos falsos
   const clave = `reserva|${req.ip}`;
-  if (estaBloqueado(clave)) throw new ErrorConEstado(429, "Hiciste muchas reservas seguidas. Probá de nuevo en unos minutos.");
+  if (await estaBloqueado(clave)) throw new ErrorConEstado(429, "Hiciste muchas reservas seguidas. Probá de nuevo en unos minutos.");
   const datos = esquemaReserva.parse(req.body);
   const turno = await reservar(datos, { origen: "web" });
-  sumarIntento(clave);
+  await sumarIntento(clave);
   const mail = await mailTurnoReservado(turno); // "enviado", "error" o "desactivado": la página lo usa para el mensaje
   res.status(201).json({ ...turnoParaCliente(turno), mail });
 });

@@ -95,3 +95,11 @@ model Bloqueo {
 
   @@index([barberoId, desde])
 }
+
+// Intentos de login y de reservas, para frenar a quien prueba contraseñas o llena la agenda con turnos falsos.
+// Se guardan en la base (y no en la memoria del servidor) porque en Vercel puede haber varios servidores a la vez.
+model Intento {
+  clave    String   @id // por ejemplo "login|<ip>|<usuario>" o "reserva|<ip>"
+  cantidad Int
+  hasta    DateTime // cuándo vence la ventana de 15 minutos
+}

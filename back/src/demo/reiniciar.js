@@ -71,6 +71,7 @@ export async function reiniciarDemo(db, { ahora = new Date() } = {}) {
   // 1. Borrar lo que cargaron los visitantes: turnos, bloqueos, barberos y servicios agregados
   await db.turno.deleteMany();
   await db.bloqueo.deleteMany();
+  await db.intento.deleteMany();
   await db.barbero.deleteMany({ where: { usuario: { notIn: BARBEROS.map((b) => b.usuario) } } });
   await db.servicio.deleteMany({ where: { nombre: { notIn: SERVICIOS.map((s) => s.nombre) } } });
   await db.horario.deleteMany({ where: { dia: { notIn: HORARIOS.map((h) => h.dia) } } });
