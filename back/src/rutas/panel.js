@@ -7,12 +7,12 @@ import { ErrorConEstado } from "../middlewares/errores.js";
 import { exigeContrasenaPropia, requiereSesion } from "../middlewares/requiere-sesion.js";
 import { estaBloqueado, limpiarIntentos, sumarIntento } from "../seguridad/limite-intentos.js";
 import { crearToken, NOMBRE_COOKIE, opcionesCookie } from "../seguridad/sesion.js";
-import { turnosEnRango } from "../turnos/disponibilidad.js";
+import { cargarDia, libresDelDia, turnosEnRango } from "../turnos/disponibilidad.js";
 import { bloqueoParaPanel, turnoParaPanel } from "../turnos/formato.js";
 import { reservar } from "../turnos/reservar.js";
-import { aInstante, minutosDeHora, sumarDias } from "../turnos/tiempo.js";
+import { aInstante, minutosDeHora, sumarDias, textoHora } from "../turnos/tiempo.js";
 import {
-  esquemaBloqueo, esquemaCambioEstado, esquemaId, esquemaLogin, esquemaNuevaContrasena, esquemaRango, esquemaTurnoManual,
+  esquemaBloqueo, esquemaCambioEstado, esquemaFecha, esquemaId, esquemaLogin, esquemaNuevaContrasena, esquemaRango, esquemaTurnoManual,
 } from "../validaciones.js";
 
 export const rutasPanel = Router();
@@ -108,6 +108,15 @@ rutasPanel.get("/agenda", async (req, res) => {
   res.json({ turnos: turnos.map(turnoParaPanel), bloqueos: bloqueos.map(bloqueoParaPanel) });
 });
 
+// GET /api/panel/libres?fecha=AAAA-MM-DD: mis horarios libres para cargar un turno a mano
+// (a diferencia de la página pública, incluye el turno que está por empezar o en curso)
+rutasPanel.get("/libres", async (req, res) => {
+  const fecha = esquemaFecha.parse(req.query.fecha);
+  const libres = libresDelDia(await cargarDia(fecha), { conAnticipacion: false });
+  const horarios = [...libres].filter(([, ids]) => ids.includes(req.barbero.id)).map(([minutos]) => textoHora(minutos));
+  res.json({ fecha, horarios });
+});
+
 // POST /api/panel/turnos: cargar a mano un turno para un cliente que llegó o llamó
 rutasPanel.post("/turnos", async (req, res) => {
   const datos = esquemaTurnoManual.parse(req.body);
@@ -151,12 +160,22 @@ rutasPanel.post("/bloqueos", async (req, res) => {
   // No se bloquea encima de turnos reservados: primero hay que cancelarlos (así el cliente recibe el aviso)
   const pisados = await turnosEnRango(req.barbero.id, desde, hasta);
   if (pisados.length) {
-    const lista = pisados.slice(0, 5).map((t) => `${t.fecha} ${t.hora}`).join(", ");
-    throw new ErrorConEstado(409, `Tenés ${pisados.length} turno(s) en ese rango (${lista}). Cancelalos primero.`);
+    const lista = pisados.slice(0, 5).map((t) => `${t.fecha.slice(8)}/${t.fecha.slice(5, 7)} ${t.hora}`).join(", ");
+    const cuantos = pisados.length === 1 ? "un turno" : `${pisados.length} turnos`;
+    throw new ErrorConEstado(409, `Tenés ${cuantos} en ese rango (${lista}). Cancelalo${pisados.length === 1 ? "" : "s"} primero desde la agenda.`);
   }
 
   const bloqueo = await db.bloqueo.create({ data: { barberoId: req.barbero.id, desde, hasta, motivo: datos.motivo || null } });
   res.status(201).json(bloqueoParaPanel(bloqueo));
+});
+
+// GET /api/panel/bloqueos: mis bloqueos que todavía no terminaron
+rutasPanel.get("/bloqueos", async (req, res) => {
+  const bloqueos = await db.bloqueo.findMany({
+    where: { barberoId: req.barbero.id, hasta: { gt: new Date() } },
+    orderBy: { desde: "asc" },
+  });
+  res.json(bloqueos.map(bloqueoParaPanel));
 });
 
 // DELETE /api/panel/bloqueos/:id
