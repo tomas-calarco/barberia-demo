@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, CalendarOff, LogOut } from "lucide-react";
+import { BarChart3, CalendarDays, CalendarOff, ClipboardList, LogOut, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api.js";
@@ -9,6 +9,15 @@ const SECCIONES = [
   { a: "/panel", texto: "Agenda", Icono: CalendarDays, fin: true },
   { a: "/panel/bloqueos", texto: "Bloqueos", Icono: CalendarOff },
   { a: "/panel/numeros", texto: "Mis números", Icono: BarChart3 },
+];
+
+// El admin ve el dashboard en lugar de "Mis números", más los turnos de todos y los ajustes de la barbería
+const SECCIONES_ADMIN = [
+  { a: "/panel", texto: "Agenda", Icono: CalendarDays, fin: true },
+  { a: "/panel/bloqueos", texto: "Bloqueos", Icono: CalendarOff },
+  { a: "/panel/turnos", texto: "Turnos", Icono: ClipboardList },
+  { a: "/panel/dashboard", texto: "Números", Icono: BarChart3 },
+  { a: "/panel/ajustes", texto: "Ajustes", Icono: Settings },
 ];
 
 // Marco del panel: barra lateral en escritorio, pestañas abajo en celular
@@ -25,7 +34,7 @@ export default function PanelLayout() {
           BARBERÍA <span>OESTE</span>
         </Link>
         <nav aria-label="Panel" className="panel-nav">
-          {SECCIONES.map(({ a, texto, Icono, fin }) => (
+          {(barbero.esAdmin ? SECCIONES_ADMIN : SECCIONES).map(({ a, texto, Icono, fin }) => (
             <NavLink key={a} to={a} end={fin} className="panel-link">
               <Icono size={20} strokeWidth={1.5} aria-hidden="true" />
               <span>{texto}</span>
@@ -46,6 +55,24 @@ export default function PanelLayout() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+// Envuelve las páginas del admin: un barbero común que escriba la dirección vuelve a su agenda
+// (igual el servidor le responde 403 a cualquier pedido)
+export function SoloAdmin({ children }) {
+  const { barbero } = usarSesion();
+  return barbero?.esAdmin ? children : <Navigate to="/panel" replace />;
+}
+
+// Aviso para la cuenta pública de la demo: puede usar todo, pero el servidor no guarda los cambios
+export function AvisoDemo() {
+  const { barbero } = usarSesion();
+  if (!barbero?.cuentaDemo) return null;
+  return (
+    <p className="aviso-demo chico" role="note">
+      <strong>Estás en la demo.</strong> Podés probar todo, pero los cambios no se guardan: eso queda disponible en la versión oficial.
+    </p>
   );
 }
 

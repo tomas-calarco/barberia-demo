@@ -2,6 +2,7 @@ import express from "express";
 import { config } from "./config.js";
 import { manejarErrores, noEncontrado } from "./middlewares/errores.js";
 import { cabecerasSeguras, cors, exigirJson } from "./middlewares/seguridad.js";
+import { rutasAdmin } from "./rutas/admin.js";
 import { rutasPanel } from "./rutas/panel.js";
 import { rutasPublicas } from "./rutas/publico.js";
 
@@ -23,6 +24,7 @@ app.get("/", (_req, res) => res.json({ ok: true, mensaje: "API de Barbería Oest
 app.get("/api/salud", (_req, res) => res.json({ ok: true }));
 app.use("/api/publico", rutasPublicas);
 app.use("/api/panel", rutasPanel);
+app.use("/api/admin", rutasAdmin);
 
 app.use(noEncontrado);
 app.use(manejarErrores);

@@ -1,9 +1,11 @@
 import { ZodError } from "zod";
 
 export class ErrorConEstado extends Error {
-  constructor(estado, mensaje) {
+  // campos (opcional): [{ campo, mensaje }] para marcar en el formulario qué dato está mal
+  constructor(estado, mensaje, campos) {
     super(mensaje);
     this.estado = estado;
+    this.campos = campos;
   }
 }
 
@@ -20,7 +22,7 @@ export function manejarErrores(error, _req, res, _next) {
     });
   }
   if (error instanceof ErrorConEstado) {
-    return res.status(error.estado).json({ error: error.message });
+    return res.status(error.estado).json({ error: error.message, ...(error.campos ? { campos: error.campos } : {}) });
   }
   if (error?.type === "entity.too.large") {
     return res.status(413).json({ error: "Los datos enviados son demasiado grandes." });

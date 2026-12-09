@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 import Encabezado from "./componentes/Encabezado.jsx";
 import Pie from "./componentes/Pie.jsx";
@@ -5,12 +6,17 @@ import Cancelar from "./paginas/Cancelar.jsx";
 import Inicio from "./paginas/Inicio.jsx";
 import NoEncontrada from "./paginas/NoEncontrada.jsx";
 import Reservar from "./paginas/Reservar.jsx";
+import Ajustes from "./panel/Ajustes.jsx";
 import Agenda from "./panel/Agenda.jsx";
 import Bloqueos from "./panel/Bloqueos.jsx";
 import Ingresar from "./panel/Ingresar.jsx";
 import Numeros from "./panel/Numeros.jsx";
-import PanelLayout from "./panel/PanelLayout.jsx";
+import PanelLayout, { SoloAdmin } from "./panel/PanelLayout.jsx";
+import TodosLosTurnos from "./panel/TodosLosTurnos.jsx";
 import { SesionProvider } from "./panel/sesion.jsx";
+
+// El dashboard usa la librería de gráficos (pesada): se descarga solo cuando el admin lo abre
+const Dashboard = lazy(() => import("./panel/Dashboard.jsx"));
 
 // Páginas públicas: con encabezado y pie de la barbería
 function Publico() {
@@ -41,6 +47,9 @@ export default function App() {
           <Route index element={<Agenda />} />
           <Route path="bloqueos" element={<Bloqueos />} />
           <Route path="numeros" element={<Numeros />} />
+          <Route path="turnos" element={<SoloAdmin><TodosLosTurnos /></SoloAdmin>} />
+          <Route path="dashboard" element={<SoloAdmin><Suspense fallback={<p className="suave" role="status">Cargando…</p>}><Dashboard /></Suspense></SoloAdmin>} />
+          <Route path="ajustes" element={<SoloAdmin><Ajustes /></SoloAdmin>} />
         </Route>
       </Route>
     </Routes>

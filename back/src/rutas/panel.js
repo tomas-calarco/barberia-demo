@@ -23,6 +23,7 @@ const HASH_FALSO = bcrypt.hashSync("contraseña-que-no-existe", 12);
 const MAX_DIAS_RANGO = 62;
 
 const datosDeSesion = (b) => ({
+  id: b.id,
   nombre: b.nombre,
   usuario: b.usuario,
   esAdmin: b.esAdmin,
