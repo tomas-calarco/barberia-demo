@@ -11,7 +11,8 @@ export default function Encabezado() {
         </Link>
         <nav aria-label="Principal" className="encabezado-nav">
           {pathname !== "/reservar" && (
-            <Link to="/reservar" className="boton boton-principal">
+            // En el inicio el botón naranja es el de la portada: acá va gris para que haya uno solo por pantalla
+            <Link to="/reservar" className={`boton ${pathname === "/" ? "boton-secundario" : "boton-principal"}`}>
               Reservar
             </Link>
           )}

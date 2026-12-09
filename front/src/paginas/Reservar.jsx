@@ -306,7 +306,7 @@ function PasoDatos({ servicios, eleccion, onListo, onOcupado }) {
         {campo("nombre", "Nombre", { autoComplete: "given-name", maxLength: 60 })}
         {campo("celular", "Celular", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "11 2345-6789" })}
         {campo("mail", "Mail", { type: "email", autoComplete: "email", maxLength: 120 })}
-        <p className="chico suave">Te mandamos la confirmación y el link para cancelar.</p>
+        <p className="chico suave">Al confirmar te mostramos el link para cancelar si no podés venir.</p>
       </fieldset>
 
       {errorGeneral && <p className="mensaje mensaje-error" role="alert">{errorGeneral}</p>}
