@@ -1,0 +1,97 @@
+// Estructura de la base de datos de Barbería Oeste (PostgreSQL en Neon).
+// Cada "model" es una tabla. Después de cambiar este archivo hay que correr: npm run db:migrar
+
+generator client {
+  provider      = "prisma-client-js"
+  // "native" = tu compu; "rhel-openssl-3.0.x" = los servidores de Vercel
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // la que usa la API: la de Neon "pooled" (con -pooler en la dirección)
+  directUrl = env("DIRECT_URL") // la que usan las migraciones: la directa de Neon (sin -pooler)
+}
+
+enum EstadoTurno {
+  reservado
+  atendido
+  no_vino
+  cancelado
+}
+
+enum OrigenTurno {
+  web // lo reservó el cliente en la página
+  panel // lo cargó un barbero a mano
+}
+
+// Cada barbero tiene su cuenta para el panel. El dueño es un barbero con esAdmin = true.
+model Barbero {
+  id                    Int       @id @default(autoincrement())
+  nombre                String
+  foto                  String? // dirección de la foto (PLACEHOLDER mientras no haya fotos reales)
+  orden                 Int       @default(0) // en qué orden se muestran en la reserva
+  activo                Boolean   @default(true) // false = dado de baja: no recibe turnos ni entra al panel
+  usuario               String    @unique
+  passwordHash          String
+  esAdmin               Boolean   @default(false)
+  debeCambiarContrasena Boolean   @default(true) // la contraseña inicial la pone el admin
+  cuentaDemo            Boolean   @default(false) // cuentas públicas de la demo: no pueden cambiar la contraseña
+  creado                DateTime  @default(now())
+  turnos                Turno[]
+  bloqueos              Bloqueo[]
+}
+
+model Servicio {
+  id     Int     @id @default(autoincrement())
+  nombre String
+  precio Int // en pesos, sin centavos
+  orden  Int     @default(0)
+  activo Boolean @default(true)
+  turnos Turno[]
+}
+
+// Días y horas de atención, iguales para todos los barberos. Una fila por día abierto.
+model Horario {
+  dia    Int @id // 0 = domingo, 1 = lunes … 6 = sábado
+  abre   Int // minutos desde las 00:00 (10:00 = 600)
+  cierra Int // minutos desde las 00:00 (20:00 = 1200); el último turno empieza 30 min antes
+}
+
+model Turno {
+  id                Int         @id @default(autoincrement())
+  barberoId         Int
+  barbero           Barbero     @relation(fields: [barberoId], references: [id])
+  servicioId        Int
+  servicio          Servicio    @relation(fields: [servicioId], references: [id])
+  inicio            DateTime // fecha y hora de comienzo (se guarda en UTC)
+  precio            Int // precio del servicio al momento de reservar
+  clienteNombre     String
+  clienteCelular    String?
+  clienteMail       String?
+  estado            EstadoTurno @default(reservado)
+  origen            OrigenTurno @default(web)
+  asignadoAlAzar    Boolean     @default(false) // el cliente eligió "Cualquiera"
+  codigo            String      @unique // código secreto del link para cancelar
+  // true mientras el turno ocupa el horario; null cuando se cancela.
+  // La regla @@unique de abajo impide que dos turnos activos del mismo barbero caigan a la misma hora,
+  // aunque dos personas reserven al mismo tiempo (los null no cuentan como repetidos).
+  ocupa             Boolean?    @default(true)
+  creado            DateTime    @default(now())
+
+  @@unique([barberoId, inicio, ocupa])
+  @@index([inicio])
+}
+
+// Horarios que el barbero se bloquea (almuerzo, trámite, vacaciones)
+model Bloqueo {
+  id        Int      @id @default(autoincrement())
+  barberoId Int
+  barbero   Barbero  @relation(fields: [barberoId], references: [id])
+  desde     DateTime
+  hasta     DateTime
+  motivo    String?
+  creado    DateTime @default(now())
+
+  @@index([barberoId, desde])
+}

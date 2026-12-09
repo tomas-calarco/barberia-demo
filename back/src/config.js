@@ -1,0 +1,29 @@
+// Lee la configuración de las variables de entorno.
+// En tu compu salen del archivo .env (que nunca se sube a GitHub); en Vercel, de las variables
+// cargadas en el panel del proyecto (ahí no hay archivo .env).
+// Si falta algo importante, el servidor no arranca y avisa qué falta.
+
+function obligatoria(nombre) {
+  const valor = process.env[nombre];
+  if (!valor) {
+    console.error(`Falta la variable de entorno ${nombre}. En tu compu: copiá .env.example a .env y completala. En Vercel: cargala en Settings > Environment Variables.`);
+    process.exit(1);
+  }
+  return valor;
+}
+
+const secreto = obligatoria("SESSION_SECRET");
+if (secreto.length < 32) {
+  console.error("SESSION_SECRET tiene que tener al menos 32 caracteres. Mirá el README para generar uno.");
+  process.exit(1);
+}
+
+obligatoria("DATABASE_URL"); // la usa Prisma directamente
+
+export const config = {
+  puerto: Number(process.env.PORT) || 3000,
+  urlFront: obligatoria("FRONT_URL"),
+  secretoSesion: secreto,
+  // En Vercel siempre es producción (Vercel define la variable VERCEL): cookie solo por HTTPS y trust proxy
+  enProduccion: process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL),
+};
