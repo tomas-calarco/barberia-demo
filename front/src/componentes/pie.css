@@ -1,0 +1,27 @@
+.pie {
+  border-top: 1px solid var(--borde);
+  padding: var(--e6) 0;
+  margin-top: var(--e9);
+}
+
+.pie-fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--e5);
+}
+
+.pie-marca {
+  color: var(--texto);
+}
+
+@media (max-width: 600px) {
+  .pie {
+    margin-top: var(--e8);
+  }
+
+  .pie-fila {
+    flex-direction: column;
+    gap: var(--e4);
+  }
+}

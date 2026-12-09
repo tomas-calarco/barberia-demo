@@ -1,0 +1,49 @@
+.encabezado {
+  border-bottom: 1px solid var(--borde);
+  background: var(--fondo);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.encabezado-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e4);
+  min-height: 72px;
+}
+
+.marca {
+  color: var(--texto);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: 0.08em;
+}
+
+.marca span {
+  color: var(--primario);
+}
+
+.marca:hover {
+  color: var(--texto);
+}
+
+.encabezado-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--e5);
+}
+
+@media (max-width: 600px) {
+  .encabezado-fila {
+    min-height: 64px;
+  }
+
+  .encabezado-nav .boton {
+    min-height: 44px;
+    padding: 0 var(--e4);
+  }
+}

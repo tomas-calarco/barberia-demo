@@ -1,0 +1,143 @@
+.portada {
+  padding: var(--e9) 0 var(--e8);
+  border-bottom: 1px solid var(--borde);
+}
+
+.portada-rotulo {
+  color: var(--texto-suave);
+  margin-bottom: var(--e5);
+}
+
+.portada-titulo span {
+  color: var(--primario);
+}
+
+.portada-bajada {
+  max-width: 44ch;
+  margin-top: var(--e5);
+  font-size: 18px;
+}
+
+.portada-boton {
+  margin-top: var(--e6);
+}
+
+.seccion {
+  margin-top: var(--e9);
+}
+
+.seccion > .h2 {
+  margin-bottom: var(--e5);
+}
+
+/* Servicios: lista con precio a la derecha y puntos guía, como una carta */
+.lista-servicios {
+  list-style: none;
+  margin: 0 0 var(--e4);
+  padding: 0;
+  max-width: var(--ancho-reserva);
+}
+
+.lista-servicios li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--e3);
+  padding: var(--e4) 0;
+  border-bottom: 1px solid var(--borde);
+}
+
+.lista-puntos {
+  flex: 1;
+  border-bottom: 1px dotted var(--borde);
+  transform: translateY(-4px);
+}
+
+.lista-precio {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Equipo */
+.lista-equipo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--e4);
+}
+
+.tarjeta-equipo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+  padding: var(--e4);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  color: var(--texto);
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.tarjeta-equipo:hover {
+  background: var(--superficie-alta);
+  color: var(--texto);
+}
+
+.tarjeta-equipo .foto-barbero {
+  margin-bottom: var(--e2);
+}
+
+.tarjeta-equipo:hover .foto-barbero {
+  filter: none;
+}
+
+/* Foto de barbero (compartida con la reserva) */
+.foto-barbero {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radio-chico);
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.1);
+  transition: filter 0.2s;
+}
+
+.foto-iniciales,
+.foto-icono {
+  display: grid;
+  place-items: center;
+  background: var(--superficie-alta);
+  color: var(--texto-suave);
+  font-size: 40px;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.datos-local {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e4) var(--e7);
+  color: var(--texto-suave);
+}
+
+.datos-local p {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+@media (max-width: 600px) {
+  .portada {
+    padding: var(--e8) 0 var(--e7);
+  }
+
+  .seccion {
+    margin-top: var(--e8);
+  }
+
+  .lista-equipo {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--e3);
+  }
+}
