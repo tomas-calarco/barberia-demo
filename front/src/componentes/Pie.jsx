@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { NEGOCIO } from "../datos/negocio.js";
 import { resumenHorarios, usarDatos } from "../datos/usar-datos.js";
 import "./pie.css";
@@ -21,6 +22,8 @@ export default function Pie() {
           <a href={`https://instagram.com/${NEGOCIO.instagram}`} target="_blank" rel="noreferrer">
             Instagram
           </a>
+          <br />
+          <Link to="/panel/ingresar">Panel de barberos</Link>
         </p>
       </div>
     </footer>

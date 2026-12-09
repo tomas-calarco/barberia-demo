@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --include=dev --prefix front && npm ci --include=dev --prefix back",
+  "buildCommand": "npm run build --prefix front && npm run vercel-build --prefix back",
+  "outputDirectory": "front/dist",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "back/node_modules/.prisma/client/**"
+    }
+  },
+  "crons": [{ "path": "/api/cron/reiniciar-demo", "schedule": "0 6 * * *" }],
+  "rewrites": [
+    { "source": "/api/:ruta*", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

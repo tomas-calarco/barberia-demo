@@ -16,6 +16,7 @@ Sistema de turnos online para barberías: el cliente elige barbero (o "Cualquier
    - `npm install`: instala las librerías.
    - `npm run db:migrar`: crea las tablas en la base.
    - `npm run db:semilla`: carga horario, servicios, barberos y las cuentas de prueba.
+   - `npm run db:reiniciar-demo` (opcional, solo para la demo): borra todo y genera turnos inventados (2 meses hacia atrás para el dashboard y algunos reservados en los próximos días).
    - `npm run dev`: levanta la API en http://localhost:3000.
 4. `npm test` corre las pruebas de horarios (no necesitan base).
 
@@ -43,3 +44,13 @@ Para activarlos:
 3. Cargá `BREVO_API_KEY` y `MAIL_REMITENTE` en `back/.env` (y en Vercel, en **Settings > Environment Variables**).
 
 Si faltan, todo anda igual pero no salen mails. Si un mail falla, la reserva o la cancelación se hacen igual.
+
+## Modo demo
+
+Con `MODO_DEMO=true` en el `.env`:
+
+- La página de ingreso al panel (`/panel/ingresar`) muestra las dos cuentas de prueba con su contraseña y un botón para entrar con cada una. Las contraseñas salen de `ADMIN_DEMO_PASSWORD` y `BARBERO_DEMO_PASSWORD`, no del código.
+- `admin-demo` puede usar todo el panel del admin, pero el servidor no guarda los cambios de ajustes ("Disponible en la versión oficial").
+- Cada noche (a las 3 de la mañana de Argentina) el cron de Vercel llama a `/api/cron/reiniciar-demo`, que deja la demo como recién instalada. Para eso hay que cargar en Vercel `CRON_SECRET`, una clave al azar de al menos 16 caracteres; Vercel la manda sola en cada llamada. Sin esa clave la ruta responde 401.
+
+Para una barbería real: `MODO_DEMO=false`, sin cuentas de prueba y sin el cron de `vercel.json`.

@@ -1,5 +1,6 @@
 // Rutas de la página pública: datos de la barbería, horarios libres, reservar y cancelar.
 import { Router } from "express";
+import { config } from "../config.js";
 import { db } from "../db.js";
 import { mailTurnoCanceladoPorCliente, mailTurnoReservado } from "../mails/avisos.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
@@ -25,6 +26,19 @@ rutasPublicas.get("/datos", async (_req, res) => {
     horarios: horarios.map((h) => ({ dia: h.dia, abre: textoHora(h.abre), cierra: textoHora(h.cierra) })),
     dias: diasReservables(),
     reglas: { duracionMinutos: DURACION_TURNO_MIN, anticipacionMinutos: ANTICIPACION_MIN },
+  });
+});
+
+// GET /api/publico/demo: las cuentas de prueba, para mostrarlas en la página de ingreso al panel.
+// Sus contraseñas son públicas a propósito (salen de variables de entorno, no del código) y solo se muestran con MODO_DEMO=true.
+rutasPublicas.get("/demo", (_req, res) => {
+  if (!config.modoDemo) return res.json({ activa: false });
+  res.json({
+    activa: true,
+    cuentas: [
+      { usuario: "admin-demo", password: config.demo.admin, rol: "Dueño", detalle: "Agenda propia, turnos de todos, dashboard y ajustes" },
+      { usuario: "barbero-demo", password: config.demo.barbero, rol: "Barbero", detalle: "Su agenda, bloqueos y sus números" },
+    ],
   });
 });
 

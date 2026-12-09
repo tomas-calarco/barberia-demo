@@ -1,5 +1,6 @@
 import { Lock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
 import { Link, Navigate } from "react-router-dom";
 import { usarSesion } from "./sesion.jsx";
 import "./panel.css";
@@ -10,20 +11,29 @@ export default function Ingresar() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [demo, setDemo] = useState(null);
+
+  useEffect(() => {
+    api("/publico/demo").then(setDemo).catch(() => {});
+  }, []);
 
   if (cargando) return null;
   if (barbero) return <Navigate to="/panel" replace />;
 
-  async function enviar(e) {
-    e.preventDefault();
+  async function entrar(u, p) {
     setError("");
     setEnviando(true);
     try {
-      await ingresar(usuario.trim(), password);
+      await ingresar(u, p);
     } catch (err) {
       setError(err.message);
       setEnviando(false);
     }
+  }
+
+  function enviar(e) {
+    e.preventDefault();
+    entrar(usuario.trim(), password);
   }
 
   return (
@@ -49,6 +59,28 @@ export default function Ingresar() {
           {enviando ? "Entrando…" : "Entrar"}
         </button>
       </form>
+      {demo?.activa && (
+        <section className="tarjeta-demo" aria-labelledby="titulo-demo">
+          <h2 id="titulo-demo" className="h4">Probá la demo</h2>
+          <p className="chico suave">Entrá con una de estas cuentas. Todo lo que hagas se borra cada noche.</p>
+          <ul className="cuentas-demo">
+            {demo.cuentas.map((c) => (
+              <li key={c.usuario}>
+                <div>
+                  <p><strong>{c.rol}</strong></p>
+                  <p className="chico suave">{c.detalle}</p>
+                  <p className="chico datos-demo">
+                    Usuario <code>{c.usuario}</code> · Contraseña <code>{c.password}</code>
+                  </p>
+                </div>
+                <button type="button" className="boton boton-secundario chico" disabled={enviando} onClick={() => entrar(c.usuario, c.password)}>
+                  Entrar como {c.rol.toLowerCase()}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Link to="/" className="chico suave volver-sitio">Volver a la página de la barbería</Link>
     </main>
   );

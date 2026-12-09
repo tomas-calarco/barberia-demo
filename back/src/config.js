@@ -33,5 +33,10 @@ export const config = {
   secretoSesion: secreto,
   // En Vercel siempre es producción (Vercel define la variable VERCEL): cookie solo por HTTPS y trust proxy
   mails: { activos: Boolean(claveBrevo && remitente), claveBrevo, remitente }, // el remitente tiene que estar verificado en Brevo
+  // Modo demo: muestra las cuentas de prueba en la página y permite el reinicio nocturno. En una barbería real va en false.
+  modoDemo: process.env.MODO_DEMO === "true",
+  demo: { admin: process.env.ADMIN_DEMO_PASSWORD || "", barbero: process.env.BARBERO_DEMO_PASSWORD || "" },
+  // Clave del cron de Vercel que reinicia la demo cada noche (sin clave, esa ruta no hace nada)
+  secretoCron: process.env.CRON_SECRET || "",
   enProduccion: process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL),
 };
