@@ -25,11 +25,11 @@ const SERVICIOS = [
   { nombre: "Color", precio: 40000, orden: 3 },
 ];
 
-// Nombres y fotos PLACEHOLDER. admin-demo es el dueño (también corta).
+// Nombres y fotos PLACEHOLDER (fotos de Unsplash en front/public/fotos, ver CREDITOS.md). admin-demo es el dueño (también corta).
 const BARBEROS = [
-  { usuario: "admin-demo", nombre: "Martín", orden: 1, esAdmin: true, variable: "ADMIN_DEMO_PASSWORD" },
-  { usuario: "barbero-demo", nombre: "Lucas", orden: 2, esAdmin: false, variable: "BARBERO_DEMO_PASSWORD" },
-  { usuario: "nico", nombre: "Nico", orden: 3, esAdmin: false, variable: null }, // sin cuenta de prueba: entra solo el admin a verlo
+  { usuario: "admin-demo", nombre: "Martín", foto: "/fotos/barbero-1.jpg", orden: 1, esAdmin: true, variable: "ADMIN_DEMO_PASSWORD" },
+  { usuario: "barbero-demo", nombre: "Lucas", foto: "/fotos/barbero-2.jpg", orden: 2, esAdmin: false, variable: "BARBERO_DEMO_PASSWORD" },
+  { usuario: "nico", nombre: "Nico", foto: "/fotos/barbero-3.jpg", orden: 3, esAdmin: false, variable: null }, // sin cuenta de prueba: entra solo el admin a verlo
 ];
 
 async function main() {

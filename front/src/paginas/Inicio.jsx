@@ -18,7 +18,7 @@ export default function Inicio() {
             <br />
             te queda <span>bien.</span>
           </h1>
-          <p className="portada-bajada suave">
+          <p className="portada-bajada">
             Elegí barbero, día y horario en menos de un minuto. Sin llamar, sin esperar respuesta.
           </p>
           <Link to="/reservar" className="boton boton-principal portada-boton">

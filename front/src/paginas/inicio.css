@@ -1,6 +1,26 @@
 .portada {
+  position: relative;
   padding: var(--e9) 0 var(--e8);
   border-bottom: 1px solid var(--borde);
+  /* Foto a sangre, oscurecida para que el texto se lea (PLACEHOLDER, ver public/fotos/CREDITOS.md) */
+  background: var(--fondo) url("/fotos/portada.jpg") center 30% / cover no-repeat;
+  isolation: isolate;
+}
+
+.portada::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(14 14 15 / 0.72);
+  z-index: -1;
+}
+
+.portada .contenedor {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
 }
 
 .portada-rotulo {
@@ -14,6 +34,7 @@
 
 .portada-bajada {
   max-width: 44ch;
+  color: var(--texto);
   margin-top: var(--e5);
   font-size: 18px;
 }
@@ -130,6 +151,10 @@
 @media (max-width: 600px) {
   .portada {
     padding: var(--e8) 0 var(--e7);
+  }
+
+  .portada .contenedor {
+    min-height: 0;
   }
 
   .seccion {
