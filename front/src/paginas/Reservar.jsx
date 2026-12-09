@@ -306,7 +306,7 @@ function PasoDatos({ servicios, eleccion, onListo, onOcupado }) {
         {campo("nombre", "Nombre", { autoComplete: "given-name", maxLength: 60 })}
         {campo("celular", "Celular", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "11 2345-6789" })}
         {campo("mail", "Mail", { type: "email", autoComplete: "email", maxLength: 120 })}
-        <p className="chico suave">Al confirmar te mostramos el link para cancelar si no podés venir.</p>
+        <p className="chico suave">Te mandamos la confirmación y el link para cancelar.</p>
       </fieldset>
 
       {errorGeneral && <p className="mensaje mensaje-error" role="alert">{errorGeneral}</p>}
@@ -354,6 +354,9 @@ function Confirmacion({ turno, titulo }) {
           <Link to="/" className="boton boton-secundario">Volver al inicio</Link>
         </div>
         <p className="chico suave">Avisar por WhatsApp es opcional: el turno ya quedó reservado.</p>
+        {turno.mail === "enviado" && (
+          <p className="chico suave">Te mandamos la confirmación por mail. Si no la ves, revisá la carpeta de spam.</p>
+        )}
 
         <p className="chico suave link-cancelar">
           ¿No podés ir? Cancelá hasta 1 hora antes desde{" "}

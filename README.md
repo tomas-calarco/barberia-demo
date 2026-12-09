@@ -3,7 +3,7 @@
 Sistema de turnos online para barberías: el cliente elige barbero (o "Cualquiera"), día y horario; cada barbero tiene su panel y el dueño un panel con dashboard. La barbería es inventada: todos los datos del negocio son PLACEHOLDER.
 
 - `back/`: API con Node + Express y base de datos PostgreSQL (Neon) con Prisma.
-- `front/`: la página en React (próximamente).
+- `front/`: la página en React (Vite).
 - `api/index.js`: entrada de la API cuando se publica en Vercel.
 - `DESIGN.md`: el sistema de diseño.
 
@@ -25,3 +25,21 @@ Sistema de turnos online para barberías: el cliente elige barbero (o "Cualquier
 - "Cualquiera" asigna el barbero libre con menos turnos ese día.
 - El cliente cancela con el link del mail hasta 1 hora antes.
 - Dos reservas al mismo horario y barbero son imposibles: lo impide la base, no solo la página.
+
+## Mails
+
+Los mails salen con [Brevo](https://www.brevo.com) (plan gratis: 300 mails por día). Solo le llegan al cliente que dejó su mail:
+
+| Cuándo | Mail |
+|---|---|
+| Reserva en la página, o el barbero carga el turno a mano con el mail del cliente | "Turno reservado": día, barbero, servicio, dirección y botón para ver o cancelar |
+| El cliente cancela desde su link | "Cancelaste tu turno", con botón para reservar otro |
+| El barbero cancela el turno desde el panel | "Tuvimos que cancelar tu turno", con botón para elegir otro y el WhatsApp |
+
+Para activarlos:
+
+1. En Brevo: **Senders, Domains & Dedicated IPs > Senders > Add a sender**, cargá el mail desde el que salen y confirmalo.
+2. **SMTP & API > API keys > Generate a new API key**. Copiala: se ve una sola vez.
+3. Cargá `BREVO_API_KEY` y `MAIL_REMITENTE` en `back/.env` (y en Vercel, en **Settings > Environment Variables**).
+
+Si faltan, todo anda igual pero no salen mails. Si un mail falla, la reserva o la cancelación se hacen igual.

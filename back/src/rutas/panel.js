@@ -3,6 +3,7 @@
 import bcrypt from "bcrypt";
 import { Router } from "express";
 import { db } from "../db.js";
+import { mailTurnoCanceladoPorBarberia, mailTurnoReservado } from "../mails/avisos.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
 import { exigeContrasenaPropia, requiereSesion } from "../middlewares/requiere-sesion.js";
 import { estaBloqueado, limpiarIntentos, sumarIntento } from "../seguridad/limite-intentos.js";
@@ -122,6 +123,7 @@ rutasPanel.get("/libres", async (req, res) => {
 rutasPanel.post("/turnos", async (req, res) => {
   const datos = esquemaTurnoManual.parse(req.body);
   const turno = await reservar({ ...datos, barbero: req.barbero.id }, { origen: "panel" });
+  await mailTurnoReservado(turno); // si el barbero cargó el mail del cliente, le llega la confirmación con el link
   res.status(201).json(turnoParaPanel(turno));
 });
 
@@ -142,8 +144,9 @@ rutasPanel.patch("/turnos/:id", async (req, res) => {
   const actualizado = await db.turno.update({
     where: { id },
     data: { estado, ...(estado === "cancelado" ? { ocupa: null } : {}) }, // cancelar libera el horario
-    include: { servicio: { select: { nombre: true } } },
+    include: { servicio: { select: { nombre: true } }, barbero: { select: { nombre: true } } },
   });
+  if (estado === "cancelado") await mailTurnoCanceladoPorBarberia(actualizado); // si dejó mail, le avisamos
   res.json(turnoParaPanel(actualizado));
 });
 

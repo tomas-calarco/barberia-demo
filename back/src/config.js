@@ -20,10 +20,18 @@ if (secreto.length < 32) {
 
 obligatoria("DATABASE_URL"); // la usa Prisma directamente
 
+// Mails (Brevo). Son opcionales: si falta la clave o el remitente, los turnos andan igual y los mails no se mandan.
+const claveBrevo = process.env.BREVO_API_KEY || "";
+const remitente = process.env.MAIL_REMITENTE || "";
+if (!claveBrevo || !remitente) {
+  console.warn("Mails desactivados: faltan BREVO_API_KEY o MAIL_REMITENTE (ver README).");
+}
+
 export const config = {
   puerto: Number(process.env.PORT) || 3000,
   urlFront: obligatoria("FRONT_URL"),
   secretoSesion: secreto,
   // En Vercel siempre es producción (Vercel define la variable VERCEL): cookie solo por HTTPS y trust proxy
+  mails: { activos: Boolean(claveBrevo && remitente), claveBrevo, remitente }, // el remitente tiene que estar verificado en Brevo
   enProduccion: process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL),
 };

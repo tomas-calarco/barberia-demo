@@ -1,6 +1,7 @@
 // Rutas de la página pública: datos de la barbería, horarios libres, reservar y cancelar.
 import { Router } from "express";
 import { db } from "../db.js";
+import { mailTurnoCanceladoPorCliente, mailTurnoReservado } from "../mails/avisos.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
 import { estaBloqueado, sumarIntento } from "../seguridad/limite-intentos.js";
 import { cargarDia, cargarDias, libresDelDia } from "../turnos/disponibilidad.js";
@@ -60,7 +61,8 @@ rutasPublicas.post("/turnos", async (req, res) => {
   const datos = esquemaReserva.parse(req.body);
   const turno = await reservar(datos, { origen: "web" });
   sumarIntento(clave);
-  res.status(201).json(turnoParaCliente(turno));
+  const mail = await mailTurnoReservado(turno); // "enviado", "error" o "desactivado": la página lo usa para el mensaje
+  res.status(201).json({ ...turnoParaCliente(turno), mail });
 });
 
 async function buscarPorCodigo(codigoCrudo) {
@@ -91,5 +93,6 @@ rutasPublicas.post("/turnos/:codigo/cancelar", async (req, res) => {
     data: { estado: "cancelado", ocupa: null }, // ocupa = null libera el horario
     include: { barbero: { select: { nombre: true } }, servicio: { select: { nombre: true } } },
   });
+  await mailTurnoCanceladoPorCliente(cancelado);
   res.json(turnoParaCliente(cancelado));
 });
