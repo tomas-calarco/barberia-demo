@@ -1,8 +1,9 @@
 import { Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../api.js";
 import { fechaLarga } from "../datos/negocio.js";
 import { hoy, sumarDias } from "./fechas.js";
+import { usarRefresco } from "./refresco.jsx";
 
 // Bloquear una franja de un día (almuerzo, trámite) o varios días seguidos (vacaciones)
 export default function Bloqueos() {
@@ -12,14 +13,13 @@ export default function Bloqueos() {
   const cargar = useCallback(async () => {
     try {
       setLista(await api("/panel/bloqueos"));
+      setError("");
     } catch (e) {
       setError(e.message);
     }
   }, []);
 
-  useEffect(() => {
-    cargar();
-  }, [cargar]);
+  usarRefresco(cargar); // por si otro dispositivo (o el admin) cambia algo
 
   async function borrar(id) {
     setError("");

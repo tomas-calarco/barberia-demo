@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { fechaLarga, pesos } from "../datos/negocio.js";
 import { hoy, sumarDias } from "./fechas.js";
+import { Actualizado, usarRefresco, usarResaltados } from "./refresco.jsx";
 
 const ESTADOS = { reservado: "Reservado", atendido: "Atendido", no_vino: "No vino", cancelado: "Cancelado" };
 
@@ -18,16 +19,29 @@ export default function TodosLosTurnos() {
     api("/admin/barberos").then(setBarberos).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    let vigente = true;
-    setTurnos(null);
-    api(`/admin/turnos?desde=${dia}&hasta=${dia}${barbero ? `&barbero=${barbero}` : ""}`)
-      .then((t) => vigente && (setTurnos(t), setError("")))
-      .catch((e) => vigente && setError(e.message));
-    return () => {
-      vigente = false;
-    };
+  // Qué se está mirando (día + barbero): si cambia mientras llega una respuesta vieja, se descarta
+  const vista = `${dia}|${barbero}`;
+  const vistaActual = useRef(vista);
+  vistaActual.current = vista;
+  const [cargado, setCargado] = useState(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      const t = await api(`/admin/turnos?desde=${dia}&hasta=${dia}${barbero ? `&barbero=${barbero}` : ""}`);
+      if (vistaActual.current !== `${dia}|${barbero}`) return false;
+      setTurnos(t);
+      setCargado(`${dia}|${barbero}`);
+      setError("");
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    }
   }, [dia, barbero]);
+
+  useEffect(() => setTurnos(null), [dia, barbero]); // al cambiar de día, no mostrar los del día anterior
+  const actualizado = usarRefresco(cargar);
+  const resaltados = usarResaltados(turnos, cargado);
 
   const activos = turnos?.filter((t) => t.estado !== "cancelado") ?? [];
 
@@ -67,6 +81,7 @@ export default function TodosLosTurnos() {
       {!turnos && !error && <p className="suave" role="status">Cargando…</p>}
       {turnos && (
         <>
+          <Actualizado cuando={actualizado} />
           <p className="chico suave resumen-dia">
             {activos.length} turno{activos.length === 1 ? "" : "s"} ·{" "}
             {dia < hoy()
@@ -76,7 +91,7 @@ export default function TodosLosTurnos() {
           {turnos.length === 0 && <p className="suave vacio-agenda">No hay turnos este día.</p>}
           <ul className="lista-dia lista-sin-estilo">
             {turnos.map((t) => (
-              <li key={t.id} className={`fila-agenda${t.estado === "cancelado" ? " fila-cancelada" : ""}`}>
+              <li key={t.id} className={`fila-agenda${t.estado === "cancelado" ? " fila-cancelada" : ""}${resaltados.has(t.id) ? " fila-resaltada" : ""}`}>
                 <span className="numeros fila-hora">{t.hora}</span>
                 <div className="fila-cuerpo">
                   <p className="fila-cliente">

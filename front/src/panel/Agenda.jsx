@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight, MessageCircle, Phone, Plus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "../api.js";
 import { DIAS_CORTOS, fechaADate, fechaLarga, pesos } from "../datos/negocio.js";
 import CargarTurno from "./CargarTurno.jsx";
 import { hoy, lunesDe, sumarDias, yaEmpezo } from "./fechas.js";
+import { Actualizado, usarRefresco, usarResaltados } from "./refresco.jsx";
 
 const ESTADOS = { reservado: "Reservado", atendido: "Atendido", no_vino: "No vino", cancelado: "Cancelado" };
 
@@ -16,21 +17,28 @@ export default function Agenda() {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
+  const semanaPedida = useRef(lunes);
+  semanaPedida.current = lunes;
+
+  // Devuelve false si falló. Si mientras tanto se cambió de semana, descarta la respuesta vieja.
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      setDatos(await api(`/panel/agenda?desde=${lunes}&hasta=${sumarDias(lunes, 6)}`));
+      const respuesta = await api(`/panel/agenda?desde=${lunes}&hasta=${sumarDias(lunes, 6)}`);
+      if (semanaPedida.current !== lunes) return false;
+      setDatos({ ...respuesta, lunes });
       setError("");
+      return true;
     } catch (e) {
       setError(e.message);
+      return false;
     } finally {
       setCargando(false);
     }
   }, [lunes]);
 
-  useEffect(() => {
-    cargar();
-  }, [cargar]);
+  const actualizado = usarRefresco(cargar);
+  const resaltados = usarResaltados(datos?.turnos, datos?.lunes);
 
   const turnosDia = (datos?.turnos ?? []).filter((t) => t.fecha === dia);
   const bloqueosDia = (datos?.bloqueos ?? []).filter((b) => b.desdeFecha <= dia && b.hastaFecha >= dia);
@@ -78,9 +86,14 @@ export default function Agenda() {
           <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-      {dia !== hoy() && (
-        <button type="button" className="boton-discreto chico ir-hoy" onClick={() => setDia(hoy())}>Ir a hoy</button>
-      )}
+      <div className="bajo-semana">
+        {dia !== hoy() ? (
+          <button type="button" className="boton-discreto chico ir-hoy" onClick={() => setDia(hoy())}>Ir a hoy</button>
+        ) : (
+          <span />
+        )}
+        <Actualizado cuando={actualizado} />
+      </div>
 
       {error && <p className="mensaje mensaje-error" role="alert">{error}</p>}
       {cargando && !datos && <p className="suave" role="status">Cargando…</p>}
@@ -100,7 +113,7 @@ export default function Agenda() {
             </div>
           ))}
           {turnosDia.map((t) => (
-            <FilaTurno key={t.id} turno={t} onCambio={cargar} />
+            <FilaTurno key={t.id} turno={t} onCambio={cargar} resaltado={resaltados.has(t.id)} />
           ))}
           {!turnosDia.length && !bloqueosDia.length && <p className="suave vacio-agenda">No tenés turnos este día.</p>}
         </section>
@@ -121,7 +134,7 @@ export default function Agenda() {
   );
 }
 
-function FilaTurno({ turno, onCambio }) {
+function FilaTurno({ turno, onCambio, resaltado }) {
   const [enviando, setEnviando] = useState(false);
   const [confirmarCancelacion, setConfirmarCancelacion] = useState(false);
   const [error, setError] = useState("");
@@ -144,7 +157,7 @@ function FilaTurno({ turno, onCambio }) {
   const { cliente } = turno;
   const celular = cliente.celular?.replace(/\D/g, "");
   return (
-    <div className={`fila-agenda${turno.estado === "cancelado" ? " fila-cancelada" : ""}`}>
+    <div className={`fila-agenda${turno.estado === "cancelado" ? " fila-cancelada" : ""}${resaltado ? " fila-resaltada" : ""}`}>
       <span className="numeros fila-hora">{turno.hora}</span>
       <div className="fila-cuerpo">
         <p className="fila-cliente">
