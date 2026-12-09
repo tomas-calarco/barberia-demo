@@ -147,6 +147,10 @@
   font-size: 10px;
 }
 
+.leyenda-dias {
+  margin-top: var(--e3);
+}
+
 .dia[aria-pressed="true"] {
   background: var(--primario);
   border-color: var(--primario);
@@ -353,6 +357,10 @@
 
   .dia-cerrado {
     display: none;
+  }
+
+  .dia:disabled .dia-numero {
+    text-decoration: line-through;
   }
 
   .dia .micro {

@@ -17,7 +17,7 @@ const esquemaCelular = z
   .refine((c) => /^\+?\d{8,15}$/.test(c), "Celular inválido.");
 
 // "cualquiera" o el id de un barbero
-const esquemaBarberoElegido = z.union([z.literal("cualquiera"), esquemaId], { error: "Barbero inválido." });
+export const esquemaBarberoElegido = z.union([z.literal("cualquiera"), esquemaId], { error: "Barbero inválido." });
 
 export const esquemaDisponibilidad = z.object({
   barbero: esquemaBarberoElegido,

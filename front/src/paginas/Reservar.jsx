@@ -101,7 +101,7 @@ export default function Reservar() {
         <PasoBarbero barberos={datos.barberos} elegido={eleccion.barbero} onElegir={(b) => elegir({ barbero: b, hora: null }, 2)} />
       )}
       {paso === 2 && (
-        <PasoDia dias={datos.dias} horarios={datos.horarios} elegido={eleccion.fecha} onElegir={(f) => elegir({ fecha: f, hora: null }, 3)} />
+        <PasoDia dias={datos.dias} horarios={datos.horarios} barbero={eleccion.barbero} elegido={eleccion.fecha} onElegir={(f) => elegir({ fecha: f, hora: null }, 3)} />
       )}
       {paso === 3 && (
         <PasoHora barbero={eleccion.barbero} fecha={eleccion.fecha} elegido={eleccion.hora} onElegir={(h) => elegir({ hora: h }, 4)} onOtroDia={() => setPaso(2)} />
@@ -145,31 +145,50 @@ function PasoBarbero({ barberos, elegido, onElegir }) {
 }
 
 // ---------- Paso 2: día ----------
-function PasoDia({ dias, horarios, elegido, onElegir }) {
+// Los días cerrados o sin ningún horario libre (para ese barbero) no se pueden elegir
+const ETIQUETAS_DIA = { cerrado: "Cerrado", completo: "Completo" };
+
+function PasoDia({ dias, horarios, barbero, elegido, onElegir }) {
   const abiertos = new Set(horarios.map((h) => h.dia));
+  const [estados, setEstados] = useState(null); // { "2026-12-16": "libre" | "completo" | "cerrado" }
+
+  useEffect(() => {
+    let vigente = true;
+    api(`/publico/dias?barbero=${barbero}`)
+      .then((lista) => vigente && setEstados(Object.fromEntries(lista.map((d) => [d.fecha, d.estado]))))
+      .catch(() => vigente && setEstados({})); // si falla, se muestran solo los cerrados y el paso 3 avisa si no hay horarios
+    return () => {
+      vigente = false;
+    };
+  }, [barbero]);
+
   return (
-    <ul className="tira-dias">
+    <>
+    <ul className="tira-dias" aria-busy={!estados}>
       {dias.map((fecha) => {
         const d = fechaADate(fecha);
-        const abierto = abiertos.has(d.getDay());
+        const estado = estados?.[fecha] ?? (abiertos.has(d.getDay()) ? "libre" : "cerrado");
+        const disponible = estado === "libre";
         return (
           <li key={fecha}>
             <button
               type="button"
               className="dia"
-              disabled={!abierto}
+              disabled={!disponible}
               aria-pressed={elegido === fecha}
-              aria-label={`${fechaLarga(fecha)}${abierto ? "" : ", cerrado"}`}
+              aria-label={`${fechaLarga(fecha)}${disponible ? "" : `, ${ETIQUETAS_DIA[estado].toLowerCase()}`}`}
               onClick={() => onElegir(fecha)}
             >
               <span className="micro">{DIAS_CORTOS[d.getDay()]}</span>
               <span className="dia-numero numeros">{d.getDate()}</span>
-              {!abierto && <span className="micro dia-cerrado">Cerrado</span>}
+              {!disponible && <span className="micro dia-cerrado">{ETIQUETAS_DIA[estado]}</span>}
             </button>
           </li>
         );
       })}
     </ul>
+    <p className="chico suave leyenda-dias">Los días en gris están cerrados o ya no tienen horarios libres.</p>
+    </>
   );
 }
 

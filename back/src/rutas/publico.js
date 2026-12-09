@@ -3,11 +3,11 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
 import { estaBloqueado, sumarIntento } from "../seguridad/limite-intentos.js";
-import { cargarDia, libresDelDia } from "../turnos/disponibilidad.js";
+import { cargarDia, cargarDias, libresDelDia } from "../turnos/disponibilidad.js";
 import { turnoParaCliente } from "../turnos/formato.js";
 import { reservar } from "../turnos/reservar.js";
 import { ANTICIPACION_MIN, DURACION_TURNO_MIN, diasReservables, llegaConAnticipacion, textoHora } from "../turnos/tiempo.js";
-import { esquemaCodigo, esquemaDisponibilidad, esquemaReserva } from "../validaciones.js";
+import { esquemaBarberoElegido, esquemaCodigo, esquemaDisponibilidad, esquemaReserva } from "../validaciones.js";
 
 export const rutasPublicas = Router();
 
@@ -36,6 +36,20 @@ rutasPublicas.get("/disponibilidad", async (req, res) => {
     .filter(([, ids]) => barbero === "cualquiera" || ids.includes(barbero))
     .map(([minutos]) => textoHora(minutos));
   res.json({ fecha, horarios });
+});
+
+// GET /api/publico/dias?barbero=cualquiera|<id> → [{ fecha, estado: "libre" | "completo" | "cerrado" }]
+// Para marcar en la tira de días los que no tienen ningún horario libre
+rutasPublicas.get("/dias", async (req, res) => {
+  const barbero = esquemaBarberoElegido.parse(req.query.barbero);
+  const dias = await cargarDias(diasReservables());
+  res.json(
+    dias.map((dia) => {
+      if (!dia.horario) return { fecha: dia.fecha, estado: "cerrado" };
+      const libres = [...libresDelDia(dia).values()].some((ids) => barbero === "cualquiera" || ids.includes(barbero));
+      return { fecha: dia.fecha, estado: libres ? "libre" : "completo" };
+    }),
+  );
 });
 
 // POST /api/publico/turnos: reservar

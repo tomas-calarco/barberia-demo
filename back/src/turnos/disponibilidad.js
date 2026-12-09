@@ -4,17 +4,34 @@
 import { db } from "../db.js";
 import { aInstante, aLocal, chocaConBloqueo, diaDeLaSemana, horariosDelDia, llegaConAnticipacion, sumarDias } from "./tiempo.js";
 
-// Trae todo lo de un día: horario de atención, barberos activos, turnos activos y bloqueos
-export async function cargarDia(fecha, cliente = db) {
-  const desde = aInstante(fecha, 0);
-  const hasta = aInstante(sumarDias(fecha, 1), 0);
-  const [horario, barberos, turnos, bloqueos] = await Promise.all([
-    cliente.horario.findUnique({ where: { dia: diaDeLaSemana(fecha) } }),
+// Trae todo lo de varios días seguidos con 4 consultas: horarios de atención, barberos activos, turnos activos y bloqueos.
+// Devuelve un objeto por día, listo para libresDelDia().
+export async function cargarDias(fechas, cliente = db) {
+  const desde = aInstante(fechas[0], 0);
+  const hasta = aInstante(sumarDias(fechas.at(-1), 1), 0);
+  const [horarios, barberos, turnos, bloqueos] = await Promise.all([
+    cliente.horario.findMany(),
     cliente.barbero.findMany({ where: { activo: true }, select: { id: true, orden: true }, orderBy: [{ orden: "asc" }, { id: "asc" }] }),
     cliente.turno.findMany({ where: { ocupa: true, inicio: { gte: desde, lt: hasta } }, select: { barberoId: true, inicio: true } }),
     cliente.bloqueo.findMany({ where: { desde: { lt: hasta }, hasta: { gt: desde } }, select: { barberoId: true, desde: true, hasta: true } }),
   ]);
-  return { fecha, horario, barberos, turnos, bloqueos };
+  return fechas.map((fecha) => {
+    const inicioDia = aInstante(fecha, 0);
+    const finDia = aInstante(sumarDias(fecha, 1), 0);
+    return {
+      fecha,
+      horario: horarios.find((h) => h.dia === diaDeLaSemana(fecha)) ?? null,
+      barberos,
+      turnos: turnos.filter((t) => t.inicio >= inicioDia && t.inicio < finDia),
+      bloqueos: bloqueos.filter((b) => b.desde < finDia && b.hasta > inicioDia),
+    };
+  });
+}
+
+// Todo lo de un solo día
+export async function cargarDia(fecha, cliente = db) {
+  const [dia] = await cargarDias([fecha], cliente);
+  return dia;
 }
 
 // Devuelve, para cada horario del día, qué barberos están libres: Map(minutos → [ids])
