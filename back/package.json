@@ -11,6 +11,7 @@
     "db:generar": "prisma generate",
     "db:migrar": "prisma migrate dev",
     "db:semilla": "node --env-file=.env prisma/semilla.js",
+    "db:historial": "node --env-file=.env prisma/historial.js",
     "db:desplegar": "prisma migrate deploy",
     "vercel-build": "prisma generate && node scripts/migrar-en-vercel.js"
   },
