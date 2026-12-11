@@ -27,6 +27,11 @@ if (!claveBrevo || !remitente) {
   console.warn("Mails desactivados: faltan BREVO_API_KEY o MAIL_REMITENTE (ver README).");
 }
 
+// IA del bot de WhatsApp. Opcional: sin clave, el bot igual responde, con botones y palabras clave (modo respaldo).
+const proveedorIA = process.env.IA_PROVEEDOR || "gemini"; // por ahora solo "gemini"; se puede sumar otra IA en src/bot/ia.js
+const claveIA = process.env.GEMINI_API_KEY?.trim() || "";
+if (!claveIA) console.warn("Bot sin IA: falta GEMINI_API_KEY. El bot responde solo con botones (ver README).");
+
 export const config = {
   puerto: Number(process.env.PORT) || 3000,
   urlFront: obligatoria("FRONT_URL"),
@@ -38,5 +43,11 @@ export const config = {
   demo: { admin: process.env.ADMIN_DEMO_PASSWORD || "", barbero: process.env.BARBERO_DEMO_PASSWORD || "" },
   // Clave del cron de Vercel que reinicia la demo cada noche (sin clave, esa ruta no hace nada)
   secretoCron: process.env.CRON_SECRET || "",
+  ia: {
+    activa: Boolean(claveIA),
+    proveedor: proveedorIA,
+    clave: claveIA,
+    modelo: process.env.GEMINI_MODELO || "gemini-3.5-flash-lite", // modelo rápido y barato del nivel gratis de Google AI Studio
+  },
   enProduccion: process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL),
 };

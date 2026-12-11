@@ -45,6 +45,21 @@ Para activarlos:
 
 Si faltan, todo anda igual pero no salen mails. Si un mail falla, la reserva o la cancelación se hacen igual.
 
+## Bot de WhatsApp (en construcción)
+
+Un asistente de chat que contesta preguntas de la barbería. Por ahora se prueba con un simulador en la página (no es WhatsApp de verdad); el código queda listo para sumar después la API oficial de Meta.
+
+- La IA es **Gemini** (Google AI Studio, nivel gratis). Se llama solo desde el servidor: la clave nunca llega al navegador.
+- Servicios, precios, horarios y barberos los toma de la base. El resto (dirección, medios de pago, políticas, preguntas frecuentes y bienvenida) lo edita el admin en **Panel > WhatsApp > Info del bot**.
+- **Modo respaldo:** si falta la clave, si se terminó el uso gratis del día o si la IA no contesta, el bot sigue andando con botones y palabras clave.
+- Si el cliente pide "Hablar con una persona", la charla queda como "Necesita atención" y el bot deja de responder en esa charla.
+
+Para activar la IA:
+
+1. Entrá a https://aistudio.google.com/apikey con una cuenta de Google y tocá **Create API key**.
+2. Pegala en `back/.env` como `GEMINI_API_KEY=` (y en Vercel, en **Settings > Environment Variables**). Nunca en el código.
+3. Opcional: `GEMINI_MODELO` para elegir otro modelo (por defecto `gemini-3.5-flash-lite`).
+
 ## Modo demo
 
 Con `MODO_DEMO=true` en el `.env`:

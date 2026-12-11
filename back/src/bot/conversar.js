@@ -1,0 +1,84 @@
+// El corazón del bot: recibe el mensaje de un cliente por cualquier canal (el simulador hoy, WhatsApp real mañana),
+// lo guarda, decide quién responde (la IA, el modo respaldo o nadie si la charla la tiene un barbero) y guarda la respuesta.
+import { db } from "../db.js";
+import { armarInstrucciones } from "./contexto.js";
+import { ErrorIA, pedirRespuesta } from "./ia.js";
+import { leerInfoBot } from "./info.js";
+import { BOTONES, detectarTema, responderSinIA } from "./respaldo.js";
+
+export const MAX_LARGO_MENSAJE = 500; // los mensajes más largos se recortan
+const MENSAJES_PARA_LA_IA = 12; // solo los últimos: menos uso de la IA y menos lugar para trucos largos
+
+const DATOS_MENSAJE = { id: true, autor: true, texto: true, creado: true, barbero: { select: { nombre: true } } };
+
+export const mensajeParaCliente = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, creado: m.creado, barbero: m.barbero?.nombre ?? null });
+
+// La charla tal como la ve el cliente. Si todavía no escribió nada, solo la bienvenida (no se guarda nada hasta el primer mensaje).
+export async function verCharla({ canal, contacto }) {
+  const charla = await db.charla.findUnique({
+    where: { canal_contacto: { canal, contacto } },
+    include: { mensajes: { orderBy: { creado: "asc" }, take: 200, select: DATOS_MENSAJE }, atiende: { select: { nombre: true } } },
+  });
+  if (!charla) {
+    const { bienvenida } = await leerInfoBot(db);
+    return { estado: "bot", atiende: null, mensajes: [{ id: 0, autor: "bot", texto: bienvenida, creado: new Date(), barbero: null }], botones: BOTONES };
+  }
+  return { estado: charla.estado, atiende: charla.atiende?.nombre ?? null, mensajes: charla.mensajes.map(mensajeParaCliente), botones: charla.estado === "bot" ? BOTONES : [] };
+}
+
+async function guardar(charlaId, autor, texto) {
+  return db.mensaje.create({ data: { charlaId, autor, texto }, select: DATOS_MENSAJE });
+}
+
+// Devuelve { estado, modo: "ia" | "respaldo" | "pausa", nuevos: [mensajes], botones }
+export async function recibirMensaje({ canal, contacto, texto }) {
+  const limpio = texto.trim().slice(0, MAX_LARGO_MENSAJE);
+
+  // La primera vez se crea la charla con la bienvenida, así el panel ve la charla completa
+  let charla = await db.charla.findUnique({ where: { canal_contacto: { canal, contacto } } });
+  if (!charla) {
+    const { bienvenida } = await leerInfoBot(db);
+    charla = await db.charla.upsert({ where: { canal_contacto: { canal, contacto } }, update: {}, create: { canal, contacto } });
+    if (!(await db.mensaje.count({ where: { charlaId: charla.id } }))) await guardar(charla.id, "bot", bienvenida);
+  }
+
+  const delCliente = await guardar(charla.id, "cliente", limpio);
+  await db.charla.update({ where: { id: charla.id }, data: { ultimoMensaje: delCliente.creado, noLeidos: { increment: 1 } } });
+
+  // Si la charla la tiene un barbero (o espera a uno), el bot no contesta
+  if (charla.estado !== "bot") return { estado: charla.estado, modo: "pausa", nuevos: [mensajeParaCliente(delCliente)], botones: [] };
+
+  let respuesta;
+  let modo = "ia";
+  // "Hablar con una persona" se resuelve siempre sin IA: es un botón y tiene que andar aunque la IA no
+  if (detectarTema(limpio) === "persona" && limpio.length < 60) {
+    respuesta = await responderSinIA(db, limpio);
+    modo = "respaldo";
+  } else {
+    try {
+      const anteriores = await db.mensaje.findMany({
+        where: { charlaId: charla.id, autor: { in: ["cliente", "bot", "barbero"] } },
+        orderBy: { creado: "desc" },
+        take: MENSAJES_PARA_LA_IA,
+        select: { autor: true, texto: true },
+      });
+      const historial = anteriores.reverse().map((m) => ({ rol: m.autor === "cliente" ? "cliente" : "bot", texto: m.texto }));
+      const { texto: delBot } = await pedirRespuesta({ instrucciones: await armarInstrucciones(db), historial });
+      respuesta = { texto: delBot.slice(0, 2000), derivar: false };
+    } catch (error) {
+      if (!(error instanceof ErrorIA)) throw error;
+      if (error.motivo !== "sin_clave") console.warn(`Bot en modo respaldo: ${error.message}`);
+      respuesta = await responderSinIA(db, limpio);
+      modo = "respaldo";
+    }
+  }
+
+  const nuevos = [mensajeParaCliente(delCliente), mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto))];
+  let estado = "bot";
+  if (respuesta.derivar) {
+    estado = "derivada";
+    nuevos.push(mensajeParaCliente(await guardar(charla.id, "sistema", "Te pasamos con una persona")));
+  }
+  await db.charla.update({ where: { id: charla.id }, data: { estado, ultimoMensaje: new Date() } });
+  return { estado, modo, nuevos, botones: estado === "bot" ? BOTONES : [] };
+}

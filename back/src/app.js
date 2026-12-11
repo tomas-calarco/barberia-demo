@@ -1,4 +1,5 @@
 import express from "express";
+import { rutasSimulador } from "./bot/canales/simulador.js";
 import { config } from "./config.js";
 import { manejarErrores, noEncontrado } from "./middlewares/errores.js";
 import { cabecerasSeguras, cors, exigirJson } from "./middlewares/seguridad.js";
@@ -25,6 +26,7 @@ app.use(express.json({ limit: "20kb" }));
 app.get("/", (_req, res) => res.json({ ok: true, mensaje: "API de Barbería Oeste. La página se abre desde el front." }));
 app.get("/api/salud", (_req, res) => res.json({ ok: true }));
 app.use("/api/publico", rutasPublicas);
+app.use("/api/chat", rutasSimulador); // el bot de WhatsApp, canal simulador
 app.use("/api/panel/whatsapp", rutasWhatsapp); // antes que /api/panel, que es más general
 app.use("/api/panel", rutasPanel);
 app.use("/api/admin", rutasAdmin);
