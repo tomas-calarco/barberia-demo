@@ -6,7 +6,8 @@ const ESPERA_MAXIMA_MS = 20_000; // si la IA tarda más, el bot contesta con el 
 const MAX_VUELTAS = 5; // cuántas veces seguidas puede pedir herramientas en un mismo mensaje
 
 export class ErrorIA extends Error {
-  // motivo: "sin_clave" | "cuota" (se terminó el uso gratis) | "rechazo" (clave o modelo inválido) | "red" | "vacia"
+  // motivo: "sin_clave" | "cuota" (se terminó el uso gratis) | "ocupada" (Google saturado, error 500/503) |
+  //         "rechazo" (clave o modelo inválido) | "red" | "vacia"
   constructor(motivo, detalle) {
     super(`IA: ${motivo}${detalle ? ` (${detalle})` : ""}`);
     this.motivo = motivo;
@@ -36,8 +37,8 @@ function aContenidosGemini(historial) {
   return contenidos;
 }
 
-async function llamarAGemini(cuerpo) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.ia.modelo)}:generateContent`;
+async function llamarAGemini(cuerpo, modelo) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
   let respuesta;
   try {
     respuesta = await fetch(url, {
@@ -52,20 +53,43 @@ async function llamarAGemini(cuerpo) {
   const datos = await respuesta.json().catch(() => null);
   if (!respuesta.ok) {
     // Nunca se muestra el detalle al cliente; queda en el registro del servidor (sin la clave)
-    throw new ErrorIA(respuesta.status === 429 ? "cuota" : "rechazo", `${respuesta.status} ${datos?.error?.status ?? ""}`.trim());
+    const motivo = respuesta.status === 429 ? "cuota" : respuesta.status >= 500 ? "ocupada" : "rechazo";
+    throw new ErrorIA(motivo, `${modelo}: ${respuesta.status} ${datos?.error?.status ?? ""}`.trim());
   }
   return datos;
+}
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Google a veces responde "saturado" (503) por unos segundos, o se termina el cupo gratis de un modelo.
+// Antes de pasar al modo respaldo: se reintenta una vez el mismo modelo y después se prueba el modelo de respaldo
+// (cada modelo tiene su propio cupo gratis). El de respaldo solo al empezar, antes de que haya pedido herramientas.
+async function llamarConReintentos(cuerpo, { primeraVuelta }) {
+  const intentos = [config.ia.modelo, config.ia.modelo, ...(primeraVuelta && config.ia.modeloRespaldo ? [config.ia.modeloRespaldo] : [])];
+  let ultimo;
+  for (let i = 0; i < intentos.length; i++) {
+    try {
+      return await llamarAGemini(cuerpo, intentos[i]);
+    } catch (error) {
+      ultimo = error;
+      if (!["ocupada", "cuota", "red"].includes(error.motivo)) throw error;
+      if (error.motivo === "cuota" && intentos[i + 1] === intentos[i]) i++; // con el cupo terminado no sirve reintentar el mismo
+      console.warn(`Reintentando la IA: ${error.message}`);
+      await esperar(800);
+    }
+  }
+  throw ultimo;
 }
 
 async function pedirAGemini({ instrucciones, historial, herramientas, ejecutar }) {
   const contenidos = aContenidosGemini(historial);
   for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
-    const datos = await llamarAGemini({
+    const datos = await llamarConReintentos({
       systemInstruction: { parts: [{ text: instrucciones }] },
       contents: contenidos,
       ...(herramientas.length ? { tools: [{ functionDeclarations: herramientas }] } : {}),
       generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
-    });
+    }, { primeraVuelta: vuelta === 0 });
     const partes = datos?.candidates?.[0]?.content?.parts ?? [];
     const pedidos = partes.filter((p) => p.functionCall);
 

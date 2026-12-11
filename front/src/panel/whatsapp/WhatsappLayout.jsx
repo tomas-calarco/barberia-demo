@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { usarSesion } from "../sesion.jsx";
+import "../../componentes/chat.css";
 import "./whatsapp.css";
 
 // Panel > WhatsApp: pestañas "Charlas" (todos) e "Info del bot" (solo admin)

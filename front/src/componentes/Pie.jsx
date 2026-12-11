@@ -23,6 +23,8 @@ export default function Pie() {
             Instagram
           </a>
           <br />
+          <Link to="/chat">Probá el bot de WhatsApp</Link>
+          <br />
           <Link to="/panel/ingresar">Panel de barberos</Link>
         </p>
       </div>

@@ -149,22 +149,6 @@
   border-radius: var(--radio);
 }
 
-/* Burbujas del chat (las reusan el simulador y la vista de una charla) */
-.burbuja {
-  max-width: 80%;
-  padding: var(--e2) var(--e3);
-  border-radius: var(--radio);
-  font-size: 15px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.burbuja-otro {
-  background: var(--chat-superficie);
-  border-top-left-radius: 4px;
-}
-
 .chat-fondo-previa .burbuja {
   max-width: 100%;
 }

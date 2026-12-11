@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { Actualizado, usarRefresco } from "../refresco.jsx";
 
-const hora = (iso) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+const hora = (iso) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 function Estado({ charla }) {
   if (charla.estado === "derivada")

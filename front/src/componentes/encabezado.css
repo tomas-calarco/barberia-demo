@@ -21,6 +21,7 @@
   font-weight: 800;
   font-stretch: 125%;
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .marca span {
@@ -37,13 +38,31 @@
   gap: var(--e5);
 }
 
+.enlace-chat {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+
 @media (max-width: 600px) {
   .encabezado-fila {
     min-height: 64px;
   }
 
+  .encabezado-nav {
+    gap: var(--e4);
+  }
+
   .encabezado-nav .boton {
     min-height: 44px;
     padding: 0 var(--e4);
+  }
+}
+
+/* Con el link "Chat" no entra todo en 375px con la marca grande */
+@media (max-width: 400px) {
+  .marca {
+    font-size: 14px;
   }
 }

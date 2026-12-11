@@ -1,7 +1,7 @@
 // Pruebas del modo respaldo del bot (sin IA): qué tema detecta en cada mensaje. No necesitan base ni IA.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectarTema } from "../src/bot/respaldo.js";
+import { detectarDia, detectarTema } from "../src/bot/respaldo.js";
 
 test("los botones rápidos se reconocen", () => {
   assert.equal(detectarTema("Precios"), "precios");
@@ -21,4 +21,15 @@ test("entiende frases comunes, con o sin tildes y mayúsculas", () => {
 
 test("si no entiende, no inventa un tema", () => {
   assert.equal(detectarTema("asdf qwerty"), null);
+});
+
+test("entiende de qué día habla", () => {
+  const ahora = new Date("2026-12-11T15:00:00Z"); // viernes 11/12 al mediodía en Argentina
+  assert.equal(detectarDia("que turnos tenes para el martes", ahora), "2026-12-15");
+  assert.equal(detectarDia("hoy", ahora), "2026-12-11");
+  assert.equal(detectarDia("mañana a la tarde", ahora), "2026-12-12");
+  assert.equal(detectarDia("el sábado a la mañana", ahora), "2026-12-12");
+  assert.equal(detectarDia("Mar 15/12", ahora), "2026-12-15");
+  assert.equal(detectarDia("el 30/12", ahora), null); // más de 2 semanas adelante
+  assert.equal(detectarDia("cuanto sale el corte", ahora), null);
 });

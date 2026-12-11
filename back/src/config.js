@@ -48,6 +48,7 @@ export const config = {
     proveedor: proveedorIA,
     clave: claveIA,
     modelo: process.env.GEMINI_MODELO || "gemini-3.5-flash-lite", // modelo rápido y barato del nivel gratis de Google AI Studio
+    modeloRespaldo: process.env.GEMINI_MODELO_RESPALDO || "gemini-3.1-flash-lite", // si el principal está saturado o sin cupo
   },
   enProduccion: process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL),
 };

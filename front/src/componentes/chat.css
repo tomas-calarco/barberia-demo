@@ -1,0 +1,60 @@
+/* Piezas del chat del bot que usan el simulador (/chat) y el panel (WhatsApp).
+   Colores --chat-* en base.css; ver DESIGN.md "Bot de WhatsApp". */
+
+.burbuja {
+  max-width: 80%;
+  padding: var(--e2) var(--e3);
+  border-radius: var(--radio);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Del otro lado (a la izquierda) */
+.burbuja-otro {
+  align-self: flex-start;
+  background: var(--chat-superficie);
+  border-top-left-radius: 4px;
+}
+
+/* De quien mira la charla (a la derecha) */
+.burbuja-propia {
+  align-self: flex-end;
+  background: var(--chat-propio);
+  border-top-right-radius: 4px;
+}
+
+.burbuja-autor {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--chat-verde);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.burbuja-hora {
+  display: block;
+  margin-top: 2px;
+  text-align: right;
+  color: var(--chat-suave);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mensaje-sistema {
+  align-self: center;
+  max-width: 90%;
+  padding: var(--e1) var(--e3);
+  border-radius: var(--radio-pill);
+  background: var(--superficie-alta);
+  color: var(--texto-suave);
+  font-size: 14px;
+  text-align: center;
+}
+
+.mensaje-sistema-error {
+  border: 1px solid var(--error);
+  border-radius: var(--radio);
+  color: var(--texto);
+}

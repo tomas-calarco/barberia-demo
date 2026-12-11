@@ -3,6 +3,7 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import Encabezado from "./componentes/Encabezado.jsx";
 import Pie from "./componentes/Pie.jsx";
 import Cancelar from "./paginas/Cancelar.jsx";
+import Chat from "./paginas/Chat.jsx";
 import Inicio from "./paginas/Inicio.jsx";
 import NoEncontrada from "./paginas/NoEncontrada.jsx";
 import Reservar from "./paginas/Reservar.jsx";
@@ -41,6 +42,7 @@ export default function App() {
       <Route element={<Publico />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/reservar" element={<Reservar />} />
+        <Route path="/chat" element={<Chat />} />
         <Route path="/turno/:codigo" element={<Cancelar />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
