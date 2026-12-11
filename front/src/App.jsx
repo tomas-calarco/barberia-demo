@@ -14,6 +14,9 @@ import Numeros from "./panel/Numeros.jsx";
 import PanelLayout, { SoloAdmin } from "./panel/PanelLayout.jsx";
 import TodosLosTurnos from "./panel/TodosLosTurnos.jsx";
 import { SesionProvider } from "./panel/sesion.jsx";
+import Charlas from "./panel/whatsapp/Charlas.jsx";
+import InfoBot from "./panel/whatsapp/InfoBot.jsx";
+import WhatsappLayout from "./panel/whatsapp/WhatsappLayout.jsx";
 
 // El dashboard usa la librería de gráficos (pesada): se descarga solo cuando el admin lo abre
 const Dashboard = lazy(() => import("./panel/Dashboard.jsx"));
@@ -49,6 +52,10 @@ export default function App() {
           <Route path="numeros" element={<Numeros />} />
           <Route path="turnos" element={<SoloAdmin><TodosLosTurnos /></SoloAdmin>} />
           <Route path="dashboard" element={<SoloAdmin><Suspense fallback={<p className="suave" role="status">Cargando…</p>}><Dashboard /></Suspense></SoloAdmin>} />
+          <Route path="whatsapp" element={<WhatsappLayout />}>
+            <Route index element={<Charlas />} />
+            <Route path="info" element={<SoloAdmin><InfoBot /></SoloAdmin>} />
+          </Route>
           <Route path="ajustes" element={<SoloAdmin><Ajustes /></SoloAdmin>} />
         </Route>
       </Route>

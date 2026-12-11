@@ -474,8 +474,10 @@
     flex-direction: column;
     justify-content: center;
     gap: 2px;
+    min-width: 0; /* el admin tiene 6 pestañas: que entren en 375px */
     min-height: 56px;
-    font-size: 12px;
+    padding: 0 2px;
+    font-size: 11px;
   }
 
   .panel-link.active {

@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, CalendarOff, ClipboardList, LogOut, Settings } from "lucide-react";
+import { BarChart3, CalendarDays, CalendarOff, ClipboardList, LogOut, MessageCircle, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api.js";
@@ -9,6 +9,7 @@ const SECCIONES = [
   { a: "/panel", texto: "Agenda", Icono: CalendarDays, fin: true },
   { a: "/panel/bloqueos", texto: "Bloqueos", Icono: CalendarOff },
   { a: "/panel/numeros", texto: "Mis números", Icono: BarChart3 },
+  { a: "/panel/whatsapp", texto: "WhatsApp", Icono: MessageCircle },
 ];
 
 // El admin ve el dashboard en lugar de "Mis números", más los turnos de todos y los ajustes de la barbería
@@ -17,6 +18,7 @@ const SECCIONES_ADMIN = [
   { a: "/panel/bloqueos", texto: "Bloqueos", Icono: CalendarOff },
   { a: "/panel/turnos", texto: "Turnos", Icono: ClipboardList },
   { a: "/panel/dashboard", texto: "Números", Icono: BarChart3 },
+  { a: "/panel/whatsapp", texto: "WhatsApp", Icono: MessageCircle },
   { a: "/panel/ajustes", texto: "Ajustes", Icono: Settings },
 ];
 

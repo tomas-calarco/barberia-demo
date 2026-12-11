@@ -40,6 +40,8 @@ model Barbero {
   creado                DateTime  @default(now())
   turnos                Turno[]
   bloqueos              Bloqueo[]
+  charlas               Charla[] // charlas del bot que tomó
+  mensajes              Mensaje[] // lo que respondió en las charlas
 }
 
 model Servicio {
@@ -102,4 +104,69 @@ model Intento {
   clave    String   @id // por ejemplo "login|<ip>|<usuario>" o "reserva|<ip>"
   cantidad Int
   hasta    DateTime // cuándo vence la ventana de 15 minutos
+}
+
+// ---------- Bot de WhatsApp ----------
+
+// Lo que el bot sabe además de servicios, precios y horarios (que salen de las otras tablas).
+// Una sola fila (id = 1). La edita el admin en Panel > WhatsApp > Info del bot.
+model InfoBot {
+  id          Int      @id @default(1)
+  bienvenida  String // primer mensaje del bot
+  direccion   String // dirección y cómo llegar
+  mediosPago  String
+  politicas   String // atrasos, cancelaciones, etc.
+  faq         String // preguntas frecuentes en texto libre
+  actualizado DateTime @updatedAt
+}
+
+enum CanalCharla {
+  simulador // el chat de prueba de la página (/chat)
+  whatsapp // la API oficial de Meta (para más adelante)
+}
+
+enum EstadoCharla {
+  bot // responde el bot
+  derivada // el cliente pidió una persona: "Necesita atención"
+  humano // la tomó un barbero: el bot está en pausa en esta charla
+}
+
+enum AutorMensaje {
+  cliente
+  bot
+  barbero
+  sistema // avisos como "Te pasamos con una persona"
+}
+
+// Una charla con un cliente. En el simulador, "contacto" es un código al azar que guarda el navegador del visitante;
+// con WhatsApp real sería su número.
+model Charla {
+  id            Int          @id @default(autoincrement())
+  canal         CanalCharla  @default(simulador)
+  contacto      String
+  nombre        String? // si el cliente lo dijo
+  celular       String? // si el cliente lo dio (para reservar y ver sus turnos)
+  estado        EstadoCharla @default(bot)
+  atiendeId     Int? // el barbero que la tomó
+  atiende       Barbero?     @relation(fields: [atiendeId], references: [id])
+  noLeidos      Int          @default(0) // mensajes del cliente que ningún barbero vio
+  ultimoMensaje DateTime     @default(now())
+  creado        DateTime     @default(now())
+  mensajes      Mensaje[]
+
+  @@unique([canal, contacto])
+  @@index([ultimoMensaje])
+}
+
+model Mensaje {
+  id        Int          @id @default(autoincrement())
+  charlaId  Int
+  charla    Charla       @relation(fields: [charlaId], references: [id], onDelete: Cascade)
+  autor     AutorMensaje
+  barberoId Int? // si lo escribió un barbero
+  barbero   Barbero?     @relation(fields: [barberoId], references: [id])
+  texto     String
+  creado    DateTime     @default(now())
+
+  @@index([charlaId, creado])
 }

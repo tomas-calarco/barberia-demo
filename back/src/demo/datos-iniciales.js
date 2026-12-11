@@ -20,13 +20,25 @@ export const BARBEROS = [
   { usuario: "nico", nombre: "Nico", foto: "/fotos/barbero-3.jpg", orden: 3, esAdmin: false, variable: null }, // sin cuenta de prueba: entra solo el admin a verlo
 ];
 
+// Lo que sabe el bot de WhatsApp además de servicios, precios y horarios (todo PLACEHOLDER).
+// El admin lo cambia en Panel > WhatsApp > Info del bot.
+export const INFO_BOT = {
+  bienvenida: "¡Hola! 👋 Soy el asistente de Barbería Oeste. Te paso precios, te saco un turno o te muestro los que tenés. ¿En qué te ayudo?",
+  direccion: "Av. Rivadavia 0000, Ciudad de Buenos Aires (PLACEHOLDER). A dos cuadras del subte A, estación Primera Junta.",
+  mediosPago: "Efectivo, transferencia y Mercado Pago (PLACEHOLDER). No tomamos tarjeta de crédito.",
+  politicas:
+    "Si llegás más de 15 minutos tarde, puede que tengamos que pasar tu turno. Podés cancelar hasta 1 hora antes desde el link del mail o por acá. Menores de 12 vienen con un adulto. (PLACEHOLDER)",
+  faq:
+    "¿Atienden sin turno? Sí, si hay un barbero libre, pero con turno te asegurás el horario.\n¿Cuánto dura un corte? Unos 30 minutos.\n¿Hacen diseños o rayitas? Sí, sin costo extra.\n¿Hay estacionamiento? No, pero hay un estacionamiento pago en la esquina. (PLACEHOLDER)",
+};
+
 function contrasena(nombre) {
   const valor = process.env[nombre];
   if (!valor || valor.length < 12) throw new Error(`Falta ${nombre} en las variables de entorno (mínimo 12 caracteres).`);
   return valor;
 }
 
-// Carga (o vuelve a dejar como al principio) horario, servicios y barberos. Se puede correr muchas veces: no duplica nada.
+// Carga (o vuelve a dejar como al principio) horario, servicios, barberos e info del bot. Se puede correr muchas veces: no duplica nada.
 export async function cargarDatosIniciales(db) {
   for (const h of HORARIOS) await db.horario.upsert({ where: { dia: h.dia }, update: h, create: h });
 
@@ -35,6 +47,8 @@ export async function cargarDatosIniciales(db) {
     if (existe) await db.servicio.update({ where: { id: existe.id }, data: { ...s, activo: true } });
     else await db.servicio.create({ data: s });
   }
+
+  await db.infoBot.upsert({ where: { id: 1 }, update: INFO_BOT, create: { id: 1, ...INFO_BOT } });
 
   for (const { variable, ...b } of BARBEROS) {
     // Nico no tiene contraseña conocida: se le pone una al azar y el admin puede cambiarla desde su panel
