@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Backend de Barbería Oeste: API de turnos, panel de barberos y panel de admin",
   "scripts": {
-    "dev": "node --watch-path=src --watch-path=.env --env-file=.env src/servidor.js",
+    "dev": "node --watch-path=src --env-file=.env src/servidor.js",
     "start": "node --env-file-if-exists=.env src/servidor.js",
     "test": "node --test",
     "db:generar": "prisma generate",
