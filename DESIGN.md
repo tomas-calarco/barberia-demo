@@ -106,3 +106,99 @@ Escala base 4px: `4, 8, 12, 16, 24, 32, 48, 64, 96`.
   --fuente: "Archivo", system-ui, sans-serif;
 }
 ```
+
+---
+
+## Bot de WhatsApp (simulador y panel)
+
+Agregado para el bot con IA. Sigue todo lo de arriba (oscuro, Archivo, Lucide, sin sombras) con una sola excepción: **adentro del chat el color fuerte es verde, no naranja**. Así se reconoce como "una charla de WhatsApp" sin copiar la app: los verdes son propios, no hay logo, ni el fondo con dibujitos, ni la marca de WhatsApp. Afuera del chat (títulos, botones de la página, panel) sigue mandando el naranja.
+
+Como el resto, esta dirección no sale de comparar sitios reales (UXKIN no está conectado).
+
+### Color del chat
+
+Todos con contraste medido (texto normal 4.5:1 o más).
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| `--chat-fondo` | `#111814` | Fondo de la charla (negro apenas verdoso) |
+| `--chat-superficie` | `#1A2620` | Cabecera del chat, burbujas del que responde, barra de escribir |
+| `--chat-propio` | `#1D4A36` | Burbujas de quien mira la charla (el cliente en el simulador, bot/barbero en el panel). Texto `--texto` 8.8:1 |
+| `--chat-suave` | `#A9B8AF` | Hora de los mensajes, "escribiendo…", estado de la cabecera (7.5:1 sobre superficie, 4.9:1 sobre burbuja propia) |
+| `--chat-verde` | `#3DBE85` | Único verde fuerte: botón enviar, borde de los botones rápidos, avatar, foco dentro del chat. Texto encima: `--fondo` (8.2:1) |
+| `--chat-verde-hover` | `#62D29F` | Hover del verde |
+
+Reglas:
+- El verde vive solo dentro del marco del chat (simulador y vista de una charla en el panel). Nunca en la navegación ni en botones de la página.
+- El `--exito` (#4ADE80) sigue siendo solo para estados "ok"; no se mezcla con `--chat-verde`.
+- Sin degradados ni fondo con patrón.
+
+### Página del simulador (`/chat`)
+
+- **Escritorio:** dos columnas, texto a la izquierda (no centrado) y el teléfono a la derecha. Izquierda: rótulo `micro` "DEMO", `h1` "Probá el bot de turnos", un párrafo de qué puede hacer (precios, sacar turno, ver y cancelar tus turnos, hablar con una persona) y un link discreto "Mirá la charla desde el panel del barbero". Derecha: el chat.
+- **Celular:** el chat ocupa la pantalla (alto `100dvh` menos el encabezado) y el texto queda en una línea arriba con un botón discreto "¿Qué es esto?".
+- **Marco del chat:** ancho máximo 400px, alto 680px en escritorio, `--chat-fondo`, borde 1px `--borde`, `--radio`. Es un panel, no un dibujo de teléfono (sin muesca ni botones falsos).
+- **Aviso fijo** arriba del chat, en `chico` `--texto-suave`: "Es una demo: no es WhatsApp de verdad. No pongas datos reales." (con ícono `Info`).
+
+### Componentes del chat
+
+- **Cabecera:** fondo `--chat-superficie`, alto 64px. Avatar redondo de 40px en `--chat-verde` con las iniciales "BO" en `--fondo` (peso 800). Nombre "Barbería Oeste" en peso 700 y debajo el estado en `chico` `--chat-suave`: "Asistente automático" o "Te atiende Martín" cuando lo tomó un barbero. A la derecha, botón discreto "Empezar de nuevo" (ícono `RotateCcw`).
+- **Burbujas:** máximo 80% del ancho, padding 8px 12px, `--radio` con la esquina del lado del autor en 4px (sin "colita"). Texto `cuerpo` 15px/1.45. Hora abajo a la derecha en `micro` sin mayúsculas, `--chat-suave`, `tabular-nums`. Entre burbujas del mismo autor 4px; al cambiar de autor 12px.
+  - Del otro lado: `--chat-superficie`, a la izquierda.
+  - Propia: `--chat-propio`, a la derecha.
+  - Respuesta de un barbero (no del bot): arriba del texto, su nombre en `micro` `--chat-verde`.
+- **Mensaje del sistema:** centrado, pill `--superficie-alta`, `chico` `--texto-suave`: "Te pasamos con una persona", "La charla volvió al asistente".
+- **Tarjeta de turno** (dentro de una burbuja, cuando el bot reserva o lista turnos): borde 1px `--borde`, `--radio-chico`, filas Día / Hora / Barbero / Servicio / Precio con `tabular-nums`. Rótulo `micro` "TURNO RESERVADO" en `--chat-verde`.
+- **Escribiendo…:** burbuja del otro lado con tres puntos `--chat-suave` que laten. Con `prefers-reduced-motion` no se mueven y dice "escribiendo…". Se anuncia con `aria-live="polite"`.
+- **Botones rápidos:** fila desplazable arriba del campo de texto: Precios, Sacar turno, Mis turnos, Hablar con una persona. Pill (`--radio-pill`), alto 36px, borde 1px `--chat-verde`, texto `--texto` `chico` peso 600, fondo transparente; hover fondo `--chat-propio`. Son botones de verdad (teclado y foco).
+- **Barra de escribir:** fondo `--chat-superficie`. Input pill de alto 44px (fondo `--chat-fondo`, borde `--borde`, con `<label>` solo para lectores: "Escribí tu mensaje") y botón redondo de 44px `--chat-verde` con ícono `SendHorizontal` en `--fondo` y `aria-label="Enviar"`. Deshabilitado mientras responde: fondo `--superficie-alta`.
+- **Contador de mensajes:** debajo de la barra, `micro` `--chat-suave`: "Te quedan 12 mensajes hoy". Al llegar al tope el input se deshabilita y el aviso pasa a `--aviso`.
+- **Errores:** burbuja de sistema con borde `--error` y botón discreto "Reintentar".
+- **Lista de mensajes:** `role="log"` con `aria-live="polite"`, se desplaza sola al último mensaje salvo que la persona haya subido a leer.
+
+### Sección "WhatsApp" del panel (`/panel/whatsapp`)
+
+Ícono `MessageCircle`. La ven todos los barberos. En la barra lateral, a la derecha del nombre, un contador pill `--primario` con `--sobre-primario` (`micro`) con las charlas que necesitan atención; se lee "3 necesitan atención" para lectores de pantalla.
+
+Arriba, pestañas (links subrayados en `--primario` cuando están activos): **Charlas** (todos), **Info del bot** y **Números del bot** (solo admin).
+
+- **Charlas, escritorio:** dos columnas, lista de 320px a la izquierda y la charla abierta a la derecha (`--chat-fondo`, mismos componentes del simulador pero del lado del barbero: el cliente a la izquierda, bot y barberos a la derecha en `--chat-propio`).
+- **Charlas, celular:** primero la lista; al abrir una charla ocupa la pantalla con un botón "Volver a las charlas" arriba.
+- **Grupos de la lista:** "Necesita atención" (derivadas al humano) arriba, después "Todas", ordenadas por último mensaje. Si no hay ninguna: "Todavía no hay charlas. Probá el bot en /chat y aparece acá."
+- **Fila de charla:** nombre (o "Sin nombre" + celular si lo dio), último mensaje en una línea cortada con "…" (`chico` `--texto-suave`), hora a la derecha (`micro`, `tabular-nums`) y estado en pill: **Bot** (`--texto-suave`), **Necesita atención** (`--aviso`, con ícono `Hand`), **Atiende Martín** (`--texto`). Con mensajes sin leer, un punto `--primario` de 8px y el nombre en peso 700. Fila elegida: `--superficie-alta`.
+- **Charla abierta, barra de arriba:** nombre y celular, estado, y a la derecha la acción: "Responder yo" (secundario) cuando la tiene el bot, "Devolver al bot" (secundario, ícono `Bot`) cuando la tiene un barbero. Mandar un mensaje también la toma: el bot queda en pausa en esa charla y se avisa con un mensaje del sistema.
+- **Responder:** la misma barra de escribir del chat, con el botón enviar en `--chat-verde`.
+
+### Info del bot (solo admin, `/panel/whatsapp/info`)
+
+Una tarjeta del panel (`tarjeta-panel`) con lo que el bot sabe además de servicios, precios y horarios (que salen de la base):
+
+| Campo | Tipo | Máximo |
+| --- | --- | --- |
+| Mensaje de bienvenida | texto, 3 líneas | 300 caracteres |
+| Dirección y cómo llegar | texto, 3 líneas | 300 |
+| Medios de pago | texto, 3 líneas | 300 |
+| Políticas (atrasos, cancelaciones, menores, etc.) | texto, 6 líneas | 1000 |
+| Preguntas frecuentes (texto libre) | texto, 10 líneas | 3000 |
+
+- Cada campo con etiqueta visible, ayuda en `chico` `--texto-suave` y contador "120 / 300" (`micro`, `tabular-nums`; pasa a `--error` si se pasa).
+- A la derecha en escritorio (abajo en celular), **vista previa** del mensaje de bienvenida en una burbuja del chat sobre `--chat-fondo`.
+- Un solo botón principal "Guardar" al final. En la demo, el aviso amarillo de siempre ("Disponible en la versión oficial").
+- Los datos inventados se guardan con el texto PLACEHOLDER para encontrarlos fácil.
+
+### Números del bot (solo admin)
+
+Tarjetas de número como las del dashboard (`tabular-nums`, sin gráficos nuevos): charlas, mensajes, turnos reservados por el bot, derivadas a una persona, y el uso del día contra el tope ("143 de 500 mensajes hoy").
+
+### Tokens nuevos en código
+
+```css
+:root {
+  --chat-fondo: #111814;
+  --chat-superficie: #1A2620;
+  --chat-propio: #1D4A36;
+  --chat-suave: #A9B8AF;
+  --chat-verde: #3DBE85;
+  --chat-verde-hover: #62D29F;
+}
+```
