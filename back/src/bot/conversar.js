@@ -2,6 +2,7 @@
 // lo guarda, decide quién responde (la IA, el modo respaldo o nadie si la charla la tiene un barbero) y guarda la respuesta.
 import { db } from "../db.js";
 import { armarInstrucciones } from "./contexto.js";
+import { crearEjecutor, DECLARACIONES } from "./herramientas.js";
 import { ErrorIA, pedirRespuesta } from "./ia.js";
 import { leerInfoBot } from "./info.js";
 import { BOTONES, detectarTema, responderSinIA } from "./respaldo.js";
@@ -31,7 +32,8 @@ async function guardar(charlaId, autor, texto) {
 }
 
 // Devuelve { estado, modo: "ia" | "respaldo" | "pausa", nuevos: [mensajes], botones }
-export async function recibirMensaje({ canal, contacto, texto }) {
+// ip: para el límite de reservas por conexión (el mismo que la página)
+export async function recibirMensaje({ canal, contacto, texto, ip }) {
   const limpio = texto.trim().slice(0, MAX_LARGO_MENSAJE);
 
   // La primera vez se crea la charla con la bienvenida, así el panel ve la charla completa
@@ -52,9 +54,10 @@ export async function recibirMensaje({ canal, contacto, texto }) {
   let modo = "ia";
   // "Hablar con una persona" se resuelve siempre sin IA: es un botón y tiene que andar aunque la IA no
   if (detectarTema(limpio) === "persona" && limpio.length < 60) {
-    respuesta = await responderSinIA(db, limpio);
+    respuesta = await responderSinIA(db, limpio, { charla });
     modo = "respaldo";
   } else {
+    const ejecutor = crearEjecutor({ charla, ip, mensajeId: delCliente.id });
     try {
       const anteriores = await db.mensaje.findMany({
         where: { charlaId: charla.id, autor: { in: ["cliente", "bot", "barbero"] } },
@@ -63,12 +66,14 @@ export async function recibirMensaje({ canal, contacto, texto }) {
         select: { autor: true, texto: true },
       });
       const historial = anteriores.reverse().map((m) => ({ rol: m.autor === "cliente" ? "cliente" : "bot", texto: m.texto }));
-      const { texto: delBot } = await pedirRespuesta({ instrucciones: await armarInstrucciones(db), historial });
-      respuesta = { texto: delBot.slice(0, 2000), derivar: false };
+      const { texto: delBot } = await pedirRespuesta({ instrucciones: await armarInstrucciones(db), historial, herramientas: DECLARACIONES, ejecutar: ejecutor.ejecutar });
+      respuesta = { texto: delBot.slice(0, 2000), derivar: ejecutor.resultado.derivar, botones: ejecutor.resultado.botones };
     } catch (error) {
       if (!(error instanceof ErrorIA)) throw error;
       if (error.motivo !== "sin_clave") console.warn(`Bot en modo respaldo: ${error.message}`);
-      respuesta = await responderSinIA(db, limpio);
+      // Si la IA alcanzó a reservar o cancelar antes de fallar, eso quedó hecho: se avisa sin repetirlo
+      const hecho = ejecutor.resultado.reservas ? "Tu turno quedó reservado ✅" : ejecutor.resultado.cancelaciones ? "Tu turno quedó cancelado ✅" : null;
+      respuesta = hecho ? { texto: `${hecho} Escribí "Mis turnos" para ver el detalle.`, derivar: ejecutor.resultado.derivar } : await responderSinIA(db, limpio, { charla });
       modo = "respaldo";
     }
   }
@@ -80,5 +85,5 @@ export async function recibirMensaje({ canal, contacto, texto }) {
     nuevos.push(mensajeParaCliente(await guardar(charla.id, "sistema", "Te pasamos con una persona")));
   }
   await db.charla.update({ where: { id: charla.id }, data: { estado, ultimoMensaje: new Date() } });
-  return { estado, modo, nuevos, botones: estado === "bot" ? BOTONES : [] };
+  return { estado, modo, nuevos, botones: estado === "bot" ? (respuesta.botones?.length ? respuesta.botones : BOTONES) : [] };
 }

@@ -11,9 +11,9 @@ export const nuevoCodigo = () => randomBytes(18).toString("base64url"); // 24 ca
 const esHorarioRepetido = (e) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 // datos: { barbero: "cualquiera" | id, fecha, hora, servicioId, nombre, celular?, mail? }
-// opciones.origen: "web" (página pública) o "panel" (lo carga el barbero)
+// opciones.origen: "web" (página pública), "bot" (el bot de WhatsApp; datos.charlaId = su charla) o "panel" (lo carga el barbero)
 export async function reservar(datos, { origen = "web", ahora = new Date() } = {}) {
-  const publico = origen === "web";
+  const publico = origen !== "panel"; // la web y el bot cumplen las reglas del cliente (anticipación, 2 semanas)
   const minutos = minutosDeHora(datos.hora);
 
   if (publico && !diasReservables(ahora).includes(datos.fecha)) {
@@ -50,6 +50,7 @@ export async function reservar(datos, { origen = "web", ahora = new Date() } = {
           clienteCelular: datos.celular ?? null,
           clienteMail: datos.mail ?? null,
           origen,
+          charlaId: datos.charlaId ?? null,
           asignadoAlAzar: datos.barbero === "cualquiera",
           codigo: nuevoCodigo(),
         },

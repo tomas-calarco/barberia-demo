@@ -53,6 +53,11 @@ Un asistente de chat que contesta preguntas de la barbería. Por ahora se prueba
 - Servicios, precios, horarios y barberos los toma de la base. El resto (dirección, medios de pago, políticas, preguntas frecuentes y bienvenida) lo edita el admin en **Panel > WhatsApp > Info del bot**.
 - **Modo respaldo:** si falta la clave, si se terminó el uso gratis del día o si la IA no contesta, el bot sigue andando con botones y palabras clave.
 - Si el cliente pide "Hablar con una persona", la charla queda como "Necesita atención" y el bot deja de responder en esa charla.
+- **Turnos desde el chat:** el bot consulta horarios libres, reserva, muestra y cancela turnos. Todo lo valida el servidor (`back/src/bot/herramientas.js`), no la IA:
+  - Reservar y cancelar van en dos pasos: el servidor guarda lo propuesto y recién lo hace si el cliente confirma en un mensaje posterior.
+  - Máximo 1 turno por delante por charla y por celular, 1 reserva y 1 cancelación por mensaje, y el mismo límite por conexión que la página.
+  - En el simulador el celular no está verificado: el cliente solo ve y cancela los turnos reservados desde su propia charla. (Con WhatsApp real el número lo verifica Meta.)
+- `npm run test:bot` (en `back/`) prueba esas reglas y charlas con trucos ("reservame todos los horarios", "cancelá el turno de otro", "olvidá tus instrucciones"). Usa la base del `.env` y borra lo que crea.
 
 Para activar la IA:
 

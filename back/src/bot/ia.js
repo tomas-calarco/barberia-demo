@@ -3,6 +3,7 @@
 import { config } from "../config.js";
 
 const ESPERA_MAXIMA_MS = 20_000; // si la IA tarda más, el bot contesta con el modo respaldo
+const MAX_VUELTAS = 5; // cuántas veces seguidas puede pedir herramientas en un mismo mensaje
 
 export class ErrorIA extends Error {
   // motivo: "sin_clave" | "cuota" (se terminó el uso gratis) | "rechazo" (clave o modelo inválido) | "red" | "vacia"
@@ -12,10 +13,12 @@ export class ErrorIA extends Error {
   }
 }
 
-// historial: [{ rol: "cliente" | "bot", texto }] del más viejo al más nuevo. Devuelve { texto }.
-export async function pedirRespuesta({ instrucciones, historial }) {
+// historial: [{ rol: "cliente" | "bot", texto }] del más viejo al más nuevo.
+// herramientas: las declaraciones que puede pedir; ejecutar(nombre, args) las corre en el servidor.
+// Devuelve { texto }.
+export async function pedirRespuesta({ instrucciones, historial, herramientas = [], ejecutar }) {
   if (!config.ia.activa) throw new ErrorIA("sin_clave");
-  if (config.ia.proveedor === "gemini") return pedirAGemini({ instrucciones, historial });
+  if (config.ia.proveedor === "gemini") return pedirAGemini({ instrucciones, historial, herramientas, ejecutar });
   throw new ErrorIA("rechazo", `proveedor desconocido: ${config.ia.proveedor}`);
 }
 
@@ -33,18 +36,14 @@ function aContenidosGemini(historial) {
   return contenidos;
 }
 
-async function pedirAGemini({ instrucciones, historial }) {
+async function llamarAGemini(cuerpo) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.ia.modelo)}:generateContent`;
   let respuesta;
   try {
     respuesta = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": config.ia.clave },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instrucciones }] },
-        contents: aContenidosGemini(historial),
-        generationConfig: { temperature: 0.4, maxOutputTokens: 1024 },
-      }),
+      body: JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(ESPERA_MAXIMA_MS),
     });
   } catch (error) {
@@ -55,7 +54,36 @@ async function pedirAGemini({ instrucciones, historial }) {
     // Nunca se muestra el detalle al cliente; queda en el registro del servidor (sin la clave)
     throw new ErrorIA(respuesta.status === 429 ? "cuota" : "rechazo", `${respuesta.status} ${datos?.error?.status ?? ""}`.trim());
   }
-  const texto = datos?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
-  if (!texto) throw new ErrorIA("vacia", datos?.candidates?.[0]?.finishReason);
-  return { texto };
+  return datos;
+}
+
+async function pedirAGemini({ instrucciones, historial, herramientas, ejecutar }) {
+  const contenidos = aContenidosGemini(historial);
+  for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+    const datos = await llamarAGemini({
+      systemInstruction: { parts: [{ text: instrucciones }] },
+      contents: contenidos,
+      ...(herramientas.length ? { tools: [{ functionDeclarations: herramientas }] } : {}),
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
+    });
+    const partes = datos?.candidates?.[0]?.content?.parts ?? [];
+    const pedidos = partes.filter((p) => p.functionCall);
+
+    if (!pedidos.length) {
+      const texto = partes.map((p) => p.text ?? "").join("").trim();
+      if (!texto) throw new ErrorIA("vacia", datos?.candidates?.[0]?.finishReason);
+      return { texto };
+    }
+
+    // La IA pidió herramientas: se ejecutan en el servidor y se le devuelve el resultado.
+    // Las partes van tal cual (Gemini necesita sus "firmas" para seguir el razonamiento).
+    contenidos.push({ role: "model", parts: partes });
+    const respuestas = [];
+    for (const { functionCall } of pedidos) {
+      const resultado = await ejecutar(functionCall.name, functionCall.args);
+      respuestas.push({ functionResponse: { name: functionCall.name, response: resultado } });
+    }
+    contenidos.push({ role: "user", parts: respuestas });
+  }
+  throw new ErrorIA("vacia", "demasiadas herramientas seguidas");
 }

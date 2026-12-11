@@ -1,13 +1,20 @@
 // Canal "simulador": el chat de prueba de la página (/chat). Cada visitante tiene un código al azar
 // que guarda su navegador ("contacto"); con ese código ve solo su charla.
+// El código lo crea el servidor (24 bytes al azar): nadie puede adivinar el de otro visitante.
 // Para WhatsApp real se agrega otro canal (otro archivo acá) que recibe los mensajes de Meta y llama a recibirMensaje igual.
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { MAX_LARGO_MENSAJE, recibirMensaje, verCharla } from "../conversar.js";
 
 export const rutasSimulador = Router();
 
-const esquemaContacto = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "Código de charla inválido.");
+const esquemaContacto = z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Código de charla inválido.");
+
+// POST /api/chat → { contacto }: empezar una charla nueva
+rutasSimulador.post("/", (_req, res) => {
+  res.status(201).json({ contacto: randomBytes(24).toString("base64url") });
+});
 const esquemaMensaje = z.object({
   // Se aceptan hasta el doble y se recorta: así un mensaje apenas largo no da error
   texto: z.string({ error: "Escribí un mensaje." }).trim().min(1, "Escribí un mensaje.").max(MAX_LARGO_MENSAJE * 2, "El mensaje es muy largo."),
@@ -23,5 +30,5 @@ rutasSimulador.get("/:contacto", async (req, res) => {
 rutasSimulador.post("/:contacto/mensajes", async (req, res) => {
   const contacto = esquemaContacto.parse(req.params.contacto);
   const { texto } = esquemaMensaje.parse(req.body);
-  res.json(await recibirMensaje({ canal: "simulador", contacto, texto }));
+  res.json(await recibirMensaje({ canal: "simulador", contacto, texto, ip: req.ip }));
 });

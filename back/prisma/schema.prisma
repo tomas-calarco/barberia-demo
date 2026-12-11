@@ -23,6 +23,7 @@ enum EstadoTurno {
 enum OrigenTurno {
   web // lo reservó el cliente en la página
   panel // lo cargó un barbero a mano
+  bot // lo reservó el bot de WhatsApp
 }
 
 // Cada barbero tiene su cuenta para el panel. El dueño es un barbero con esAdmin = true.
@@ -80,9 +81,13 @@ model Turno {
   // aunque dos personas reserven al mismo tiempo (los null no cuentan como repetidos).
   ocupa             Boolean?    @default(true)
   creado            DateTime    @default(now())
+  // Si lo reservó el bot: desde qué charla. En el simulador, el cliente solo ve y cancela los turnos de su propia charla.
+  charlaId          Int?
+  charla            Charla?     @relation(fields: [charlaId], references: [id], onDelete: SetNull)
 
   @@unique([barberoId, inicio, ocupa])
   @@index([inicio])
+  @@index([charlaId])
 }
 
 // Horarios que el barbero se bloquea (almuerzo, trámite, vacaciones)
@@ -150,9 +155,13 @@ model Charla {
   atiendeId     Int? // el barbero que la tomó
   atiende       Barbero?     @relation(fields: [atiendeId], references: [id])
   noLeidos      Int          @default(0) // mensajes del cliente que ningún barbero vio
+  // Reserva o cancelación que el bot propuso y espera que el cliente confirme en su próximo mensaje:
+  // { clave, mensajeId } (mensajeId = el mensaje del cliente en el que se propuso)
+  pendiente     Json?
   ultimoMensaje DateTime     @default(now())
   creado        DateTime     @default(now())
   mensajes      Mensaje[]
+  turnos        Turno[] // los que reservó el bot en esta charla
 
   @@unique([canal, contacto])
   @@index([ultimoMensaje])
