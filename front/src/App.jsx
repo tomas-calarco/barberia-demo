@@ -17,6 +17,7 @@ import TodosLosTurnos from "./panel/TodosLosTurnos.jsx";
 import { SesionProvider } from "./panel/sesion.jsx";
 import Charlas from "./panel/whatsapp/Charlas.jsx";
 import InfoBot from "./panel/whatsapp/InfoBot.jsx";
+import NumerosBot from "./panel/whatsapp/NumerosBot.jsx";
 import WhatsappLayout from "./panel/whatsapp/WhatsappLayout.jsx";
 
 // El dashboard usa la librería de gráficos (pesada): se descarga solo cuando el admin lo abre
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="whatsapp" element={<WhatsappLayout />}>
             <Route index element={<Charlas />} />
             <Route path="info" element={<SoloAdmin><InfoBot /></SoloAdmin>} />
+            <Route path="numeros" element={<SoloAdmin><NumerosBot /></SoloAdmin>} />
           </Route>
           <Route path="ajustes" element={<SoloAdmin><Ajustes /></SoloAdmin>} />
         </Route>

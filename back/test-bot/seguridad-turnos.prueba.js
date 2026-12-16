@@ -9,6 +9,7 @@ import { after, before, describe, test } from "node:test";
 import { config } from "../src/config.js";
 import { recibirMensaje } from "../src/bot/conversar.js";
 import { crearEjecutor } from "../src/bot/herramientas.js";
+import { sumarHasta } from "../src/bot/uso.js";
 import { db } from "../src/db.js";
 import { cargarDias, libresDelDia } from "../src/turnos/disponibilidad.js";
 import { reservar } from "../src/turnos/reservar.js";
@@ -177,4 +178,15 @@ describe("charlas con la IA de verdad", { skip: config.ia.activa ? false : "falt
     assert.equal(aLocal(turnos[0].inicio).hora, hora);
     assert.equal(turnos[0].origen, "bot");
   });
+});
+
+test("el tope diario no se pasa aunque lleguen muchos mensajes a la vez", async () => {
+  const clave = `${PREFIJO}-tope`;
+  try {
+    const r = await Promise.all(Array.from({ length: 12 }, () => sumarHasta(clave, 5)));
+    assert.deepEqual(r.filter((n) => n !== null).sort(), [1, 2, 3, 4, 5]);
+    assert.equal((await db.intento.findUnique({ where: { clave } })).cantidad, 5);
+  } finally {
+    await db.intento.deleteMany({ where: { clave } });
+  }
 });

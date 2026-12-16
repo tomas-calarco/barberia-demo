@@ -5,9 +5,15 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
+import { config } from "../../config.js";
+import { ErrorConEstado } from "../../middlewares/errores.js";
 import { MAX_LARGO_MENSAJE, recibirMensaje, verCharla } from "../conversar.js";
+import { gastarMensaje, mensajesQueQuedan } from "../uso.js";
 
 export const rutasSimulador = Router();
+
+// El contador se muestra solo en la demo; en una barbería real va null y la página no lo dibuja
+const paraMostrar = (quedan) => (config.bot.mostrarTope ? quedan : null);
 
 const esquemaContacto = z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Código de charla inválido.");
 
@@ -20,15 +26,19 @@ const esquemaMensaje = z.object({
   texto: z.string({ error: "Escribí un mensaje." }).trim().min(1, "Escribí un mensaje.").max(MAX_LARGO_MENSAJE * 2, "El mensaje es muy largo."),
 });
 
-// GET /api/chat/:contacto → { estado, atiende, mensajes, botones }
+// GET /api/chat/:contacto → { estado, atiende, mensajes, botones, quedan }
 rutasSimulador.get("/:contacto", async (req, res) => {
   const contacto = esquemaContacto.parse(req.params.contacto);
-  res.json(await verCharla({ canal: "simulador", contacto }));
+  const [charla, quedan] = await Promise.all([verCharla({ canal: "simulador", contacto }), mensajesQueQuedan(req.ip)]);
+  res.json({ ...charla, quedan: paraMostrar(quedan) });
 });
 
-// POST /api/chat/:contacto/mensajes { texto } → { estado, modo, nuevos, botones }
+// POST /api/chat/:contacto/mensajes { texto } → { estado, modo, nuevos, botones, quedan }
+// Cada mensaje gasta uno del tope diario del visitante (429 cuando no le quedan)
 rutasSimulador.post("/:contacto/mensajes", async (req, res) => {
   const contacto = esquemaContacto.parse(req.params.contacto);
   const { texto } = esquemaMensaje.parse(req.body);
-  res.json(await recibirMensaje({ canal: "simulador", contacto, texto, ip: req.ip }));
+  const quedan = await gastarMensaje(req.ip);
+  if (quedan === null) throw new ErrorConEstado(429, "Llegaste al tope de mensajes de hoy. Mañana podés seguir.");
+  res.json({ ...(await recibirMensaje({ canal: "simulador", contacto, texto, ip: req.ip })), quedan: paraMostrar(quedan) });
 });

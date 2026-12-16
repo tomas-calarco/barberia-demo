@@ -3,7 +3,9 @@
 // La cuenta pública de la demo (admin-demo) puede ver todo, pero el servidor no guarda la info del bot.
 import { Router } from "express";
 import { z } from "zod";
+import { AVISO_DERIVADA } from "../bot/conversar.js";
 import { guardarInfoBot, leerInfoBot, LIMITES_INFO } from "../bot/info.js";
+import { usoDeIAHoy } from "../bot/uso.js";
 import { db } from "../db.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
 import { esquemaId } from "../validaciones.js";
@@ -97,6 +99,21 @@ rutasWhatsapp.post("/charlas/:id/devolver", async (req, res) => {
     await db.charla.update({ where: { id: charla.id }, data: { estado: "bot", atiendeId: null, pendiente: null, ultimoMensaje: new Date() } });
   }
   res.json(await charlaParaPanel(charla.id));
+});
+
+// ---------- Números del bot (solo admin) ----------
+
+// GET /api/panel/whatsapp/numeros (en la demo, cuentan desde el último reinicio de la noche)
+rutasWhatsapp.get("/numeros", requiereAdmin, async (_req, res) => {
+  const [charlas, mensajes, turnos, cancelados, derivadas, ia] = await Promise.all([
+    db.charla.count(),
+    db.mensaje.count({ where: { autor: "cliente" } }),
+    db.turno.count({ where: { origen: "bot" } }),
+    db.turno.count({ where: { origen: "bot", estado: "cancelado" } }),
+    db.charla.count({ where: { mensajes: { some: { autor: "sistema", texto: AVISO_DERIVADA } } } }),
+    usoDeIAHoy(),
+  ]);
+  res.json({ charlas, mensajes, turnos, cancelados, derivadas, ia });
 });
 
 // ---------- Info del bot (solo admin) ----------

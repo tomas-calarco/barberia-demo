@@ -3,7 +3,7 @@ import { usarSesion } from "../sesion.jsx";
 import "../../componentes/chat.css";
 import "./whatsapp.css";
 
-// Panel > WhatsApp: pestañas "Charlas" (todos) e "Info del bot" (solo admin)
+// Panel > WhatsApp: pestañas "Charlas" (todos), "Info del bot" y "Números del bot" (solo admin)
 export default function WhatsappLayout() {
   const { barbero } = usarSesion();
   return (
@@ -18,6 +18,7 @@ export default function WhatsappLayout() {
         <nav aria-label="WhatsApp" className="pestanas-wa">
           <NavLink to="/panel/whatsapp" end className="pestana-wa">Charlas</NavLink>
           <NavLink to="/panel/whatsapp/info" className="pestana-wa">Info del bot</NavLink>
+          <NavLink to="/panel/whatsapp/numeros" className="pestana-wa">Números del bot</NavLink>
         </nav>
       )}
       <Outlet />

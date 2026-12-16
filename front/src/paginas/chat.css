@@ -250,3 +250,18 @@
     clip: rect(0 0 0 0);
   }
 }
+
+/* Cuántos mensajes quedan hoy */
+.chat-quedan {
+  margin: 0;
+  padding: 0 var(--e4) var(--e3);
+  background: var(--chat-superficie);
+  color: var(--chat-suave);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-quedan-tope,
+.chat-quedan-tope a {
+  color: var(--aviso);
+}

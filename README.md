@@ -53,6 +53,7 @@ Un asistente de chat que contesta preguntas de la barbería. Por ahora se prueba
 - Servicios, precios, horarios y barberos los toma de la base. El resto (dirección, medios de pago, políticas, preguntas frecuentes y bienvenida) lo edita el admin en **Panel > WhatsApp > Info del bot**.
 - **Modo respaldo:** si falta la clave, si se terminó el uso gratis del día o si la IA no contesta, el bot sigue andando con botones y palabras clave.
 - Si el cliente pide "Hablar con una persona", la charla queda como "Necesita atención" y el bot deja de responder en esa charla.
+- **Topes por día:** en la demo, 20 mensajes por visitante con contador a la vista; sin `MODO_DEMO`, 200 y sin contador, solo contra abusos (se cuenta por conexión, así que "Empezar de nuevo" no lo reinicia) y 500 respuestas de la IA en total; después sigue en modo respaldo. Se cambian con `BOT_TOPE_VISITANTE` y `BOT_TOPE_DIARIO`. El uso del día se ve en **Panel > WhatsApp > Números del bot**.
 - **Turnos desde el chat:** el bot consulta horarios libres, reserva, muestra y cancela turnos. Todo lo valida el servidor (`back/src/bot/herramientas.js`), no la IA:
   - Reservar y cancelar van en dos pasos: el servidor guarda lo propuesto y recién lo hace si el cliente confirma en un mensaje posterior.
   - Máximo 1 turno por delante por charla y por celular, 1 reserva y 1 cancelación por mensaje, y el mismo límite por conexión que la página.

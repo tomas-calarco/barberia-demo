@@ -1,13 +1,16 @@
 // El corazón del bot: recibe el mensaje de un cliente por cualquier canal (el simulador hoy, WhatsApp real mañana),
 // lo guarda, decide quién responde (la IA, el modo respaldo o nadie si la charla la tiene un barbero) y guarda la respuesta.
+import { config } from "../config.js";
 import { db } from "../db.js";
 import { armarInstrucciones } from "./contexto.js";
 import { crearEjecutor, DECLARACIONES } from "./herramientas.js";
 import { ErrorIA, pedirRespuesta } from "./ia.js";
 import { leerInfoBot } from "./info.js";
 import { BOTONES, detectarTema, responderSinIA } from "./respaldo.js";
+import { hayCupoDeIA } from "./uso.js";
 
 export const MAX_LARGO_MENSAJE = 500; // los mensajes más largos se recortan
+export const AVISO_DERIVADA = "Te pasamos con una persona";
 const MENSAJES_PARA_LA_IA = 12; // solo los últimos: menos uso de la IA y menos lugar para trucos largos
 
 const DATOS_MENSAJE = { id: true, autor: true, texto: true, creado: true, barbero: { select: { nombre: true } } };
@@ -59,6 +62,7 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
   } else {
     const ejecutor = crearEjecutor({ charla, ip, mensajeId: delCliente.id });
     try {
+      if (config.ia.activa && !(await hayCupoDeIA())) throw new ErrorIA("tope", "se llegó al tope diario de la demo");
       const anteriores = await db.mensaje.findMany({
         where: { charlaId: charla.id, autor: { in: ["cliente", "bot", "barbero"] } },
         orderBy: { creado: "desc" },
@@ -82,7 +86,7 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
   let estado = "bot";
   if (respuesta.derivar) {
     estado = "derivada";
-    nuevos.push(mensajeParaCliente(await guardar(charla.id, "sistema", "Te pasamos con una persona")));
+    nuevos.push(mensajeParaCliente(await guardar(charla.id, "sistema", AVISO_DERIVADA)));
   }
   await db.charla.update({ where: { id: charla.id }, data: { estado, ultimoMensaje: new Date() } });
   return { estado, modo, nuevos, botones: estado === "bot" ? (respuesta.botones?.length ? respuesta.botones : BOTONES) : [] };

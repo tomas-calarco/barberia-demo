@@ -20,7 +20,7 @@ async function nuevoContacto() {
 
 export default function Chat() {
   const [contacto, setContacto] = useState(() => localStorage.getItem(CLAVE_LOCAL));
-  const [charla, setCharla] = useState(null); // { estado, atiende, mensajes, botones }
+  const [charla, setCharla] = useState(null); // { estado, atiende, mensajes, botones, quedan }
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null); // { texto, reintentar }
@@ -56,7 +56,7 @@ export default function Chat() {
       try {
         const nueva = await api(`/chat/${contacto}`);
         // Con el bot se conservan los botones de la última respuesta (horarios, "Sí, confirmo"…) si no hay nada nuevo
-        setCharla((c) => (nueva.estado === "bot" && c && nueva.mensajes.length === c.mensajes.length ? c : nueva));
+        setCharla((c) => (nueva.estado === "bot" && c && nueva.mensajes.length === c.mensajes.length ? { ...c, quedan: nueva.quedan } : nueva));
       } catch {
         // sin conexión: se reintenta en la próxima vuelta
       }
@@ -73,11 +73,13 @@ export default function Chat() {
     setTexto("");
     try {
       const r = await api(`/chat/${contacto}/mensajes`, { metodo: "POST", cuerpo: { texto: limpio } });
-      setCharla((c) => ({ ...c, estado: r.estado, mensajes: [...c.mensajes.filter((m) => m.id !== 0 || c.mensajes.length > 1), ...r.nuevos], botones: r.botones }));
+      setCharla((c) => ({ ...c, estado: r.estado, mensajes: [...c.mensajes, ...r.nuevos], botones: r.botones, quedan: r.quedan }));
       if (r.estado !== "bot") setCharla(await api(`/chat/${contacto}`)); // trae quién atiende
     } catch (e) {
       setTexto(limpio);
-      setError({ texto: e.message, reintentar: () => enviar(limpio) });
+      // 429 = no le quedan mensajes hoy: lo dice el contador de abajo, reintentar no sirve
+      if (e.estado === 429) setCharla((c) => ({ ...c, quedan: 0 }));
+      else setError({ texto: e.message, reintentar: () => enviar(limpio) });
     } finally {
       setPendiente(null);
       setEnviando(false);
@@ -91,6 +93,8 @@ export default function Chat() {
     setContacto(null);
     await cargar(null);
   }
+
+  const sinMensajes = charla?.quedan === 0;
 
   return (
     <div className="contenedor pagina-chat">
@@ -129,7 +133,7 @@ export default function Chat() {
 
         <Mensajes mensajes={charla?.mensajes} pendiente={pendiente} escribiendo={enviando && charla?.estado === "bot"} error={error} />
 
-        {charla?.botones?.length > 0 && !enviando && (
+        {charla?.botones?.length > 0 && !enviando && !sinMensajes && (
           <div className="chat-botones" role="group" aria-label="Respuestas rápidas">
             {charla.botones.map((b) => (
               <button key={b} type="button" className="chat-boton-rapido" onClick={() => enviar(b)}>
@@ -145,15 +149,28 @@ export default function Chat() {
             id="chat-texto"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Escribí un mensaje"
+            placeholder={sinMensajes ? "Sin mensajes por hoy" : "Escribí un mensaje"}
             maxLength={500}
             autoComplete="off"
-            disabled={!charla}
+            disabled={!charla || sinMensajes}
+            aria-describedby="chat-quedan"
           />
-          <button type="submit" className="chat-enviar" aria-label="Enviar" disabled={enviando || !texto.trim() || !charla}>
+          <button type="submit" className="chat-enviar" aria-label="Enviar" disabled={enviando || !texto.trim() || !charla || sinMensajes}>
             <SendHorizontal size={20} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </form>
+        {/* El contador viene solo en la demo; el aviso de tope, siempre que se llegue */}
+        {(!charla || charla.quedan != null) && <p id="chat-quedan" className={`chat-quedan chico${sinMensajes ? " chat-quedan-tope" : ""}`} role="status">
+          {sinMensajes ? (
+            <>
+              Llegaste al tope de mensajes de hoy. Mañana podés seguir, o <Link to="/reservar">sacá tu turno en la página</Link>.
+            </>
+          ) : charla ? (
+            `Te ${charla.quedan === 1 ? "queda 1 mensaje" : `quedan ${charla.quedan} mensajes`} hoy`
+          ) : (
+            "\u00a0"
+          )}
+        </p>}
       </section>
     </div>
   );
