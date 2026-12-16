@@ -58,3 +58,70 @@
   border-radius: var(--radio);
   color: var(--texto);
 }
+
+/* Lista de mensajes y caja para escribir: la usan el chat público y el panel */
+.chat-mensajes {
+  position: relative; /* los textos solo para lector de pantalla quedan adentro y no estiran la página */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  padding: var(--e4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-mensajes .burbuja-junta {
+  margin-top: calc(var(--e1) - var(--e3));
+}
+
+.chat-escribir {
+  display: flex;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4);
+  background: var(--chat-superficie);
+}
+
+.chat-escribir input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 var(--e4);
+  background: var(--chat-fondo);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pill);
+  color: var(--texto);
+  font: inherit;
+}
+
+.chat-escribir input::placeholder {
+  color: var(--chat-suave);
+}
+
+.chat-escribir input:focus-visible {
+  border-color: var(--chat-verde);
+  outline: none;
+}
+
+.chat-enviar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radio-pill);
+  background: var(--chat-verde);
+  color: var(--fondo);
+  cursor: pointer;
+}
+
+.chat-enviar:hover {
+  background: var(--chat-verde-hover);
+}
+
+.chat-enviar:disabled {
+  background: var(--superficie-alta);
+  color: var(--texto-tenue);
+  cursor: not-allowed;
+}

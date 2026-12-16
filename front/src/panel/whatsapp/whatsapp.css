@@ -162,3 +162,138 @@
     position: static;
   }
 }
+
+/* ---------- Lista + charla abierta ---------- */
+.charlas-wa {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: var(--e5);
+  align-items: start;
+}
+
+.fila-charla {
+  width: 100%;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.fila-charla:hover {
+  background: var(--superficie-alta);
+}
+
+.fila-charla-elegida {
+  background: var(--superficie-alta);
+  box-shadow: inset 3px 0 0 var(--primario);
+}
+
+.lista-charlas li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.charla-vacia-wa {
+  padding: var(--e7) var(--e5);
+  text-align: center;
+  border: 1px dashed var(--borde);
+  border-radius: var(--radio);
+}
+
+.charla-wa {
+  position: sticky;
+  top: var(--e5);
+  display: flex;
+  flex-direction: column;
+  height: min(720px, calc(100dvh - 2 * var(--e5)));
+  min-height: 420px;
+  background: var(--chat-fondo);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  overflow: hidden;
+}
+
+.charla-wa > .mensaje {
+  margin: var(--e3) var(--e4) 0;
+}
+
+.charla-wa-cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--e4);
+  padding: var(--e4);
+  background: var(--chat-superficie);
+  border-bottom: 1px solid var(--borde);
+}
+
+.charla-wa-cabeza h2 {
+  margin: 0;
+}
+
+.charla-wa-cabeza h2:focus {
+  outline: none;
+}
+
+.charla-wa-cabeza .estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e1);
+  margin-top: var(--e2);
+}
+
+.charla-wa-cabeza .boton {
+  white-space: nowrap;
+}
+
+.charla-wa-mensajes:focus-visible {
+  outline: 2px solid var(--chat-verde);
+  outline-offset: -2px;
+}
+
+.volver-wa {
+  display: none;
+}
+
+/* En celular: la lista o la charla, una por vez */
+@media (max-width: 900px) {
+  .charlas-wa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .charla-vacia-wa {
+    display: none;
+  }
+
+  .con-charla .lista-wa {
+    display: none;
+  }
+
+  .volver-wa {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--e2);
+    min-height: 44px;
+    padding: 0 var(--e4);
+    background: var(--chat-superficie);
+  }
+
+  /* Con una charla abierta, la charla ocupa la pantalla: sin el título de la sección */
+  .panel-contenido:has(.con-charla) {
+    padding-bottom: var(--e4);
+  }
+
+  .panel-contenido:has(.con-charla) .panel-cabeza {
+    display: none;
+  }
+
+  .charla-wa {
+    position: static;
+    min-height: 0;
+    /* pantalla menos la barra de arriba (77px), las pestañas de abajo (65px) y los márgenes */
+    height: calc(100dvh - 77px - 65px - 2 * var(--e4));
+  }
+
+  .charla-wa-cabeza {
+    flex-direction: column;
+    gap: var(--e3);
+    padding-top: var(--e2);
+  }
+}

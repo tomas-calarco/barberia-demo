@@ -6,6 +6,7 @@ import { z } from "zod";
 import { guardarInfoBot, leerInfoBot, LIMITES_INFO } from "../bot/info.js";
 import { db } from "../db.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
+import { esquemaId } from "../validaciones.js";
 import { exigeContrasenaPropia, requiereAdmin, requiereSesion } from "../middlewares/requiere-sesion.js";
 
 export const rutasWhatsapp = Router();
@@ -23,8 +24,79 @@ rutasWhatsapp.get("/charlas", async (_req, res) => {
       mensajes: { orderBy: { creado: "desc" }, take: 1, select: { texto: true, autor: true, creado: true } },
     },
   });
-  const lista = charlas.map(({ mensajes, atiendeId: _a, contacto: _c, ...c }) => ({ ...c, ultimo: mensajes[0] ?? null }));
+  const lista = charlas.map(({ mensajes, atiendeId: _a, contacto: _c, pendiente: _p, ...c }) => ({ ...c, ultimo: mensajes[0] ?? null }));
   res.json({ charlas: lista, necesitanAtencion: lista.filter((c) => c.estado === "derivada").length });
+});
+
+// GET /api/panel/whatsapp/resumen: para el contador del menú
+rutasWhatsapp.get("/resumen", async (_req, res) => {
+  res.json({ necesitanAtencion: await db.charla.count({ where: { estado: "derivada" } }) });
+});
+
+const DATOS_MENSAJE = { id: true, autor: true, texto: true, creado: true, barbero: { select: { nombre: true } } };
+const mensajeParaPanel = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, creado: m.creado, barbero: m.barbero?.nombre ?? null });
+
+async function buscarCharla(idCrudo) {
+  const id = esquemaId.parse(idCrudo);
+  const charla = await db.charla.findUnique({ where: { id } });
+  if (!charla) throw new ErrorConEstado(404, "Esa charla ya no existe (la demo se reinicia cada noche).");
+  return charla;
+}
+
+async function charlaParaPanel(id) {
+  const c = await db.charla.findUnique({
+    where: { id },
+    include: { atiende: { select: { id: true, nombre: true } }, mensajes: { orderBy: { creado: "asc" }, take: 300, select: DATOS_MENSAJE } },
+  });
+  return { id: c.id, canal: c.canal, nombre: c.nombre, celular: c.celular, estado: c.estado, atiende: c.atiende, creado: c.creado, mensajes: c.mensajes.map(mensajeParaPanel) };
+}
+
+// Avisos que ve el cliente en la charla ("Martín se sumó a la charla")
+const avisar = (charlaId, texto) => db.mensaje.create({ data: { charlaId, autor: "sistema", texto } });
+
+// Un barbero toma la charla: el bot queda en pausa en esta charla
+async function tomar(charla, barbero) {
+  if (charla.estado === "humano" && charla.atiendeId === barbero.id) return;
+  await avisar(charla.id, `${barbero.nombre} se sumó a la charla`);
+  await db.charla.update({ where: { id: charla.id }, data: { estado: "humano", atiendeId: barbero.id, pendiente: null, ultimoMensaje: new Date() } });
+}
+
+// GET /api/panel/whatsapp/charlas/:id: la charla completa. Abrirla marca sus mensajes como leídos.
+rutasWhatsapp.get("/charlas/:id", async (req, res) => {
+  const charla = await buscarCharla(req.params.id);
+  if (charla.noLeidos) await db.charla.update({ where: { id: charla.id }, data: { noLeidos: 0 } });
+  res.json(await charlaParaPanel(charla.id));
+});
+
+const esquemaRespuesta = z.object({
+  texto: z.string({ error: "Escribí un mensaje." }).trim().min(1, "Escribí un mensaje.").max(1000, "Máximo 1000 caracteres."),
+});
+
+// POST /api/panel/whatsapp/charlas/:id/mensajes { texto }: el barbero responde (y toma la charla si no la tenía)
+rutasWhatsapp.post("/charlas/:id/mensajes", async (req, res) => {
+  const { texto } = esquemaRespuesta.parse(req.body);
+  const charla = await buscarCharla(req.params.id);
+  await tomar(charla, req.barbero);
+  await db.mensaje.create({ data: { charlaId: charla.id, autor: "barbero", barberoId: req.barbero.id, texto } });
+  await db.charla.update({ where: { id: charla.id }, data: { ultimoMensaje: new Date(), noLeidos: 0 } });
+  res.json(await charlaParaPanel(charla.id));
+});
+
+// POST /api/panel/whatsapp/charlas/:id/tomar: "Responder yo"
+rutasWhatsapp.post("/charlas/:id/tomar", async (req, res) => {
+  const charla = await buscarCharla(req.params.id);
+  await tomar(charla, req.barbero);
+  res.json(await charlaParaPanel(charla.id));
+});
+
+// POST /api/panel/whatsapp/charlas/:id/devolver: "Devolver al bot"
+rutasWhatsapp.post("/charlas/:id/devolver", async (req, res) => {
+  const charla = await buscarCharla(req.params.id);
+  if (charla.estado !== "bot") {
+    await avisar(charla.id, "La charla volvió al asistente");
+    await db.charla.update({ where: { id: charla.id }, data: { estado: "bot", atiendeId: null, pendiente: null, ultimoMensaje: new Date() } });
+  }
+  res.json(await charlaParaPanel(charla.id));
 });
 
 // ---------- Info del bot (solo admin) ----------

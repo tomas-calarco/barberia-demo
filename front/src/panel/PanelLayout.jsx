@@ -1,8 +1,10 @@
 import { BarChart3, CalendarDays, CalendarOff, ClipboardList, LogOut, MessageCircle, Settings } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api.js";
+import { usarRefresco } from "./refresco.jsx";
 import { usarSesion } from "./sesion.jsx";
+import { escucharCambioWhatsapp } from "./whatsapp/aviso.js";
 import "./panel.css";
 
 const SECCIONES = [
@@ -22,9 +24,26 @@ const SECCIONES_ADMIN = [
   { a: "/panel/ajustes", texto: "Ajustes", Icono: Settings },
 ];
 
+// Cuántas charlas pidieron una persona (el numerito al lado de "WhatsApp")
+function usarPendientesWhatsapp(activo) {
+  const [cantidad, setCantidad] = useState(0);
+  const cargar = useCallback(async () => {
+    if (!activo) return;
+    try {
+      setCantidad((await api("/panel/whatsapp/resumen")).necesitanAtencion);
+    } catch {
+      return false; // si falla, queda el último número; no hace falta mostrar un error acá
+    }
+  }, [activo]);
+  usarRefresco(cargar);
+  useEffect(() => escucharCambioWhatsapp(cargar), [cargar]);
+  return cantidad;
+}
+
 // Marco del panel: barra lateral en escritorio, pestañas abajo en celular
 export default function PanelLayout() {
   const { barbero, cargando, salir } = usarSesion();
+  const pendientes = usarPendientesWhatsapp(Boolean(barbero) && !barbero?.debeCambiarContrasena);
   if (cargando) return <p className="suave panel-cargando" role="status">Cargando…</p>;
   if (!barbero) return <Navigate to="/panel/ingresar" replace />;
   if (barbero.debeCambiarContrasena) return <CambiarContrasena />;
@@ -38,8 +57,18 @@ export default function PanelLayout() {
         <nav aria-label="Panel" className="panel-nav">
           {(barbero.esAdmin ? SECCIONES_ADMIN : SECCIONES).map(({ a, texto, Icono, fin }) => (
             <NavLink key={a} to={a} end={fin} className="panel-link">
-              <Icono size={20} strokeWidth={1.5} aria-hidden="true" />
-              <span>{texto}</span>
+              <span className="panel-icono">
+                <Icono size={20} strokeWidth={1.5} aria-hidden="true" />
+                {a === "/panel/whatsapp" && pendientes > 0 && (
+                  <span className="contador-nav" aria-hidden="true">{pendientes > 9 ? "9+" : pendientes}</span>
+                )}
+              </span>
+              <span>
+                {texto}
+                {a === "/panel/whatsapp" && pendientes > 0 && (
+                  <span className="solo-lector"> ({pendientes} {pendientes === 1 ? "charla necesita" : "charlas necesitan"} atención)</span>
+                )}
+              </span>
             </NavLink>
           ))}
         </nav>

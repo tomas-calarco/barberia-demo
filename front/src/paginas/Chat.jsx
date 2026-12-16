@@ -45,20 +45,24 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cargar]);
 
-  // Si la charla la tiene una persona, buscar sus respuestas cada tanto (solo con la pestaña a la vista)
+  // Buscar mensajes nuevos cada tanto (solo con la pestaña a la vista): seguido si atiende una persona,
+  // y más espaciado con el bot, por si un barbero se suma a la charla desde el panel
   const esperaPersona = charla && charla.estado !== "bot";
+  const hayCharla = Boolean(charla?.mensajes?.some((m) => m.autor === "cliente"));
   useEffect(() => {
-    if (!esperaPersona || !contacto) return;
+    if (!hayCharla || !contacto) return;
     const id = setInterval(async () => {
       if (document.visibilityState !== "visible" || enviando) return;
       try {
-        setCharla(await api(`/chat/${contacto}`));
+        const nueva = await api(`/chat/${contacto}`);
+        // Con el bot se conservan los botones de la última respuesta (horarios, "Sí, confirmo"…) si no hay nada nuevo
+        setCharla((c) => (nueva.estado === "bot" && c && nueva.mensajes.length === c.mensajes.length ? c : nueva));
       } catch {
         // sin conexión: se reintenta en la próxima vuelta
       }
-    }, CADA_MS);
+    }, esperaPersona ? CADA_MS : CADA_MS * 3);
     return () => clearInterval(id);
-  }, [esperaPersona, contacto, enviando]);
+  }, [hayCharla, esperaPersona, contacto, enviando]);
 
   async function enviar(mensaje) {
     const limpio = mensaje.trim();
