@@ -6,7 +6,19 @@ import { execSync } from "node:child_process";
 
 if (process.env.VERCEL_ENV === "production") {
   console.log("Aplicando migraciones pendientes a la base…");
-  execSync("npx prisma migrate deploy", { stdio: "inherit" });
+  // Neon apaga la base cuando nadie la usa y puede tardar en prenderse: si falla, se espera y se prueba de nuevo.
+  // Repetirlo es seguro: solo aplica lo que falta. Si falla siempre, la publicación se corta como antes.
+  const INTENTOS = 4;
+  for (let intento = 1; ; intento++) {
+    try {
+      execSync("npx prisma migrate deploy", { stdio: "inherit" });
+      break;
+    } catch (error) {
+      if (intento === INTENTOS) throw error;
+      console.warn(`Falló el intento ${intento} de ${INTENTOS}. Pruebo de nuevo en 5 segundos…`);
+      await new Promise((listo) => setTimeout(listo, 5000));
+    }
+  }
 } else {
   console.log(`Versión "${process.env.VERCEL_ENV ?? "local"}": no se aplican migraciones.`);
 }
