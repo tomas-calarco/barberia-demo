@@ -8,6 +8,7 @@ import { estaBloqueado, sumarIntento } from "../seguridad/limite-intentos.js";
 import { cargarDia, libresDelDia } from "../turnos/disponibilidad.js";
 import { reservar } from "../turnos/reservar.js";
 import { armarTarjeta } from "./tarjeta.js";
+import { limpiarTexto } from "./texto.js";
 import { aLocal, diaDeLaSemana, diasReservables, llegaConAnticipacion, minutosDeHora, textoHora } from "../turnos/tiempo.js";
 import { esquemaCelular, esquemaFecha, esquemaHora } from "../validaciones.js";
 
@@ -100,6 +101,17 @@ function turnoParaIA(t, ahora) {
   };
 }
 
+// Los turnos por delante de este cliente, como los necesita la IA
+export async function turnosParaIA(charla, ahora = new Date()) {
+  const turnos = await db.turno.findMany({
+    where: { ...filtroTurnosDelCliente(charla), ...proximos(ahora) },
+    include: { barbero: true, servicio: true },
+    orderBy: { inicio: "asc" },
+    take: 10,
+  });
+  return turnos.map((t) => turnoParaIA(t, ahora));
+}
+
 // ---------- Ejecutor: uno por mensaje del cliente ----------
 
 // ---------- Confirmación del cliente, controlada por el servidor ----------
@@ -109,18 +121,21 @@ function turnoParaIA(t, ahora) {
 const soloNumeros = (c) => String(c).replace(/\D/g, "");
 const CON_TARJETA = "Debajo de tu mensaje el cliente ve una tarjeta con día, hora, barbero, servicio y precio. No repitas esos datos: escribí una sola oración corta.";
 const PEDIR_CONFIRMACION =
-  "Todavía NO se hizo. Mostrale este resumen al cliente y preguntale si confirma. Si en su próximo mensaje dice que sí, llamá de nuevo a la herramienta con exactamente los mismos datos.";
+  "Todavía NO se hizo. El cliente ya ve el resumen y la pregunta. Si en su próximo mensaje dice que sí, llamá de nuevo a la herramienta con exactamente los mismos datos.";
 
 // mensajeId: el mensaje del cliente que se está respondiendo
-// Devuelve { ejecutar(nombre, args) → resultado, resultado: { derivar, botones, reservas, cancelaciones, tarjeta } }
+// Devuelve { ejecutar(nombre, args) → resultado, resultado: { derivar, botones, reservas, cancelaciones, tarjeta, texto } }
+// texto: la respuesta para el cliente cuando la escribe el servidor (resúmenes y confirmaciones), con los datos reales de la base
 export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER, ahora = new Date() }) {
-  const resultado = { derivar: false, botones: null, reservas: 0, cancelaciones: 0, tarjeta: null };
+  const resultado = { derivar: false, botones: null, reservas: 0, cancelaciones: 0, tarjeta: null, texto: null };
 
   const confirmado = (clave) => charla.pendiente?.clave === clave && charla.pendiente.mensajeId < mensajeId;
-  async function proponer(clave) {
+  // accion: qué se hace si el cliente dice que sí (así se puede confirmar sin volver a preguntarle a la IA)
+  async function proponer(clave, accion, texto) {
+    resultado.texto = texto;
     resultado.botones = ["Sí, confirmo", "No, quiero cambiar algo"];
     resultado.tarjeta = null; // todavía no pasó nada: la pregunta va sola
-    charla.pendiente = { clave, mensajeId };
+    charla.pendiente = { clave, mensajeId, accion };
     await db.charla.update({ where: { id: charla.id }, data: { pendiente: charla.pendiente } });
   }
   // Gasta la confirmación. Si llegan dos "sí" a la vez, la base deja pasar solo al primero.
@@ -196,13 +211,14 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         if (!libres.length || (barberoId !== "cualquiera" && !libres.includes(barberoId))) {
           return { error: "Ese horario no está libre. Consultá ver_horarios_libres y ofrecé otro." };
         }
-        await proponer(firma);
         const nombreBarbero = barberoId === "cualquiera" ? "el primero que esté libre" : (await db.barbero.findUnique({ where: { id: barberoId } })).nombre;
-        return {
-          requiereConfirmacion: true,
-          resumen: { dia: `${DIAS[diaDeLaSemana(datos.fecha)]} ${fechaCorta(datos.fecha)}`, hora: datos.hora, barbero: nombreBarbero, servicio: servicio.nombre, precio: pesos(servicio.precio), nombre: datos.nombre, celular: datos.celular },
-          instruccion: PEDIR_CONFIRMACION,
-        };
+        const resumen = { dia: `${DIAS[diaDeLaSemana(datos.fecha)]} ${fechaCorta(datos.fecha)}`, hora: datos.hora, barbero: nombreBarbero, servicio: servicio.nombre, precio: pesos(servicio.precio), nombre: datos.nombre, celular: datos.celular };
+        await proponer(
+          firma,
+          { nombre: "reservar_turno", args: datos },
+          `Te repaso el turno:\n- Día: ${resumen.dia} a las ${resumen.hora}\n- Barbero: ${resumen.barbero}\n- Servicio: ${resumen.servicio} (${resumen.precio})\n- Nombre: ${resumen.nombre}\n- Celular: ${resumen.celular}\n\n¿Te lo confirmo?`,
+        );
+        return { requiereConfirmacion: true, resumen, instruccion: PEDIR_CONFIRMACION };
       }
 
       if (!(await usarConfirmacion(firma))) return YA_CONFIRMADO;
@@ -214,6 +230,7 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
       await sumarIntento(clave);
       await db.charla.update({ where: { id: charla.id }, data: { nombre: datos.nombre, celular: datos.celular } });
       resultado.tarjeta = armarTarjeta("reservado", [turno]);
+      resultado.texto = "¡Listo! Tu turno quedó reservado ✂️ ¡Te esperamos!";
       return { reservado: true, turno: turnoParaIA(turno, ahora), instruccion: CON_TARJETA };
     },
 
@@ -240,9 +257,14 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
       if (!llegaConAnticipacion(turno.inicio, ahora)) return { error: "Falta menos de 1 hora: ya no se puede cancelar por acá. Ofrecé hablar con una persona." };
       const firma = `cancelar|${turno.id}`;
       if (!confirmado(firma)) {
-        await proponer(firma);
         const completo = await db.turno.findUnique({ where: { id: turno.id }, include: { barbero: true, servicio: true } });
-        return { requiereConfirmacion: true, turno: turnoParaIA(completo, ahora), instruccion: PEDIR_CONFIRMACION };
+        const paraIA = turnoParaIA(completo, ahora);
+        await proponer(
+          firma,
+          { nombre: "cancelar_turno", args: { turnoId: turno.id } },
+          `¿Querés que cancele tu turno de ${completo.servicio.nombre} del ${paraIA.dia} a las ${paraIA.hora} con ${completo.barbero.nombre}?`,
+        );
+        return { requiereConfirmacion: true, turno: paraIA, instruccion: PEDIR_CONFIRMACION };
       }
       if (!(await usarConfirmacion(firma))) return YA_CONFIRMADO;
       const cancelado = await db.turno.update({
@@ -252,6 +274,7 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
       });
       resultado.cancelaciones += 1;
       resultado.tarjeta = armarTarjeta("cancelado", [cancelado]);
+      resultado.texto = "Listo, tu turno quedó cancelado. Cuando quieras sacar otro, escribime 🙌";
       return { cancelado: true, turno: turnoParaIA(cancelado, ahora), instruccion: CON_TARJETA };
     },
 
@@ -265,7 +288,9 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
     const herramienta = Object.hasOwn(herramientas, nombre) ? herramientas[nombre] : null;
     if (!herramienta) return { error: `No existe la herramienta ${nombre}.` };
     try {
-      return await herramienta(args ?? {});
+      // Los textos que manda la IA se limpian: alguna vez devolvió caracteres que la base no acepta
+      const limpios = Object.fromEntries(Object.entries(args ?? {}).map(([k, v]) => [k, typeof v === "string" ? limpiarTexto(v) : v]));
+      return await herramienta(limpios);
     } catch (error) {
       // Los errores de datos o de reglas vuelven a la IA para que se los explique al cliente
       if (error instanceof ErrorConEstado) return { error: error.message };

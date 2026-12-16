@@ -61,11 +61,8 @@ export function detectarDia(texto, ahora = new Date()) {
 
 // Sin IA el bot no puede reservar (le faltan nombre, celular y confirmación), pero sí mostrar los horarios libres de verdad
 async function respuestaTurnos(db, fecha, ahora = new Date()) {
-  const abiertos = [];
-  for (const f of diasReservables(ahora)) {
-    if (abiertos.length === 6) break;
-    if ((await db.horario.findUnique({ where: { dia: diaDeLaSemana(f) } })) && f !== fecha) abiertos.push(corta(f));
-  }
+  const conHorario = new Set((await db.horario.findMany({ select: { dia: true } })).map((h) => h.dia));
+  const abiertos = diasReservables(ahora).filter((f) => f !== fecha && conHorario.has(diaDeLaSemana(f))).slice(0, 6).map(corta);
   if (!fecha) return { texto: "¿Para qué día querés el turno? Elegí uno y te muestro los horarios libres 📅", botones: abiertos };
 
   const nombre = `el ${DIAS_LINDOS[diaDeLaSemana(fecha)]} ${corta(fecha).split(" ")[1]}`;

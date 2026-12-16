@@ -103,16 +103,61 @@ test("en una charla muy larga se ven los últimos mensajes", async () => {
   assert.ok(Number(mensajes[0].texto.slice(1)) < Number(mensajes.at(-1).texto.slice(1)));
 });
 
-test("si la IA se corta al pedir confirmación, el cliente no vio la pregunta: el próximo \"sí\" no vale", async () => {
-  const charla = await crear("corte");
+// Deja una charla con el resumen ya mostrado: la IA pide reservar y el resumen lo escribe el servidor
+async function charlaConResumen(nombre) {
+  const charla = await crear(nombre);
   const { fecha, hora } = await horarioLibre(1);
   const servicio = await db.servicio.findFirst({ where: { activo: true } });
-  const datos = { fecha, hora, barbero: "cualquiera", servicio: servicio.nombre, nombre: "Prueba Corte", celular: `11${String(Date.now()).slice(-8)}` };
-  let vuelta = 0;
-  simularIA(() => (vuelta++ === 0 ? { partes: [{ functionCall: { name: "reservar_turno", args: datos } }] } : { corte: true }));
-  await recibirMensaje({ canal: "simulador", contacto: charla.contacto, texto: "Quiero un turno", ip: IP });
-  vuelta = 0;
-  simularIA(() => (vuelta++ === 0 ? { partes: [{ functionCall: { name: "reservar_turno", args: datos } }] } : { partes: [{ text: "¿Te lo confirmo?" }] }));
-  await recibirMensaje({ canal: "simulador", contacto: charla.contacto, texto: "sí", ip: IP });
-  assert.equal(await db.turno.count({ where: { charlaId: charla.id } }), 0);
+  const datos = { fecha, hora, barbero: "cualquiera", servicio: servicio.nombre, nombre: "Prueba Resumen", celular: `11${String(Date.now()).slice(-8)}` };
+  let pedidos = 0;
+  simularIA(() => (pedidos++ === 0 ? { partes: [{ functionCall: { name: "reservar_turno", args: datos } }] } : { corte: true }));
+  const r = await escribir(charla, "Quiero un turno");
+  assert.match(r.nuevos.at(-1).texto, /Te repaso el turno[\s\S]*Prueba Resumen[\s\S]*¿Te lo confirmo\?/);
+  assert.equal(pedidos, 1, "el resumen no le pide nada más a la IA");
+  return { charla, datos };
+}
+const escribir = (charla, texto) => recibirMensaje({ canal: "simulador", contacto: charla.contacto, texto, ip: IP });
+const turnosDe = (charla) => db.turno.count({ where: { charlaId: charla.id, estado: "reservado" } });
+
+test('el "sí" al resumen reserva sin usar la IA, y con dos a la vez queda un solo turno', async () => {
+  const { charla } = await charlaConResumen("directo");
+  simularIA(() => ({ partes: [{ text: "respuesta de la IA" }] }));
+  const r = await Promise.all([escribir(charla, "Sí, confirmo"), escribir(charla, "Sí, confirmo")]);
+  assert.ok(r.some((x) => x.modo === "directo" && x.nuevos.at(-1).tarjeta?.tipo === "reservado"));
+  assert.equal(await turnosDe(charla), 1);
+  const mios = await escribir(charla, "Mis turnos");
+  assert.equal(mios.modo, "directo");
+  assert.equal(mios.nuevos.at(-1).tarjeta.tipo, "lista");
+  // Cancelar también: primero pregunta (no cancela nada) y recién con el "sí" se cancela
+  const pregunta = await escribir(charla, "Quiero cancelar mi turno");
+  assert.equal(pregunta.modo, "directo");
+  assert.equal(await turnosDe(charla), 1);
+  assert.equal((await escribir(charla, "dale")).nuevos.at(-1).tarjeta?.tipo, "cancelado");
+  assert.equal(await turnosDe(charla), 0);
+});
+
+test('si después del resumen se habló de otra cosa, un "sí" suelto no reserva', async () => {
+  const { charla } = await charlaConResumen("otra-cosa");
+  simularIA(() => ({ partes: [{ text: "Sí, tenemos wifi. ¿Querés la clave?" }] }));
+  await escribir(charla, "¿tienen wifi?");
+  const r = await escribir(charla, "sí");
+  assert.equal(r.modo, "ia");
+  assert.equal(await turnosDe(charla), 0);
+});
+
+test("si la IA devuelve caracteres inválidos, el bot contesta igual", async () => {
+  const charla = await crear("invalido");
+  simularIA(() => ({ partes: [{ text: "Hola\u0000 che" }] }));
+  assert.equal((await escribir(charla, "¿tienen wifi?")).nuevos.at(-1).texto, "Hola che");
+});
+
+test("si el modelo principal tarda, contesta el de respaldo", async () => {
+  const charla = await crear("lento");
+  globalThis.fetch = (url, { signal }) =>
+    String(url).includes("3.5-flash-lite")
+      ? new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)))
+      : Promise.resolve(Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "Soy el de respaldo" }] } }] }));
+  const r = await escribir(charla, "¿tienen wifi?");
+  assert.equal(r.modo, "ia");
+  assert.equal(r.nuevos.at(-1).texto, "Soy el de respaldo");
 });

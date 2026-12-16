@@ -8,6 +8,7 @@ import { z } from "zod";
 import { config } from "../../config.js";
 import { ErrorConEstado } from "../../middlewares/errores.js";
 import { MAX_LARGO_MENSAJE, recibirMensaje, verCharla } from "../conversar.js";
+import { limpiarTexto } from "../texto.js";
 import { gastarMensaje, mensajesQueQuedan } from "../uso.js";
 
 export const rutasSimulador = Router();
@@ -23,7 +24,7 @@ rutasSimulador.post("/", (_req, res) => {
 });
 const esquemaMensaje = z.object({
   // Se aceptan hasta el doble y se recorta: así un mensaje apenas largo no da error
-  texto: z.string({ error: "Escribí un mensaje." }).trim().min(1, "Escribí un mensaje.").max(MAX_LARGO_MENSAJE * 2, "El mensaje es muy largo."),
+  texto: z.string({ error: "Escribí un mensaje." }).transform(limpiarTexto).pipe(z.string().trim().min(1, "Escribí un mensaje.").max(MAX_LARGO_MENSAJE * 2, "El mensaje es muy largo.")),
 });
 
 // GET /api/chat/:contacto → { estado, atiende, mensajes, botones, quedan }

@@ -59,6 +59,7 @@ Un asistente de chat que contesta preguntas de la barbería. Por ahora se prueba
   - Máximo 1 turno por delante por charla y por celular, 1 reserva y 1 cancelación por mensaje, y el mismo límite por conexión que la página.
   - En el simulador el celular no está verificado: el cliente solo ve y cancela los turnos reservados desde su propia charla. (Con WhatsApp real el número lo verifica Meta.)
 - Pruebas en el navegador (carpeta `pruebas/`, con Playwright): `npm install` y `npm run instalar-navegador` la primera vez, después `npm test`. Abren el chat y el panel en tamaño compu y celular, y revisan contraste y accesibilidad con axe. Van con la IA apagada (no gastan cupo), usan la base del `.env` y borran lo que crean.
+- Para contestar rápido: los botones, el "sí, confirmo" y "cancelar mi turno" los resuelve el servidor sin usar la IA; y si el modelo principal no contesta en 1,5 segundos, se le pregunta también al de respaldo y vale la primera respuesta.
 - `npm run test:bot` (en `back/`) prueba esas reglas y charlas con trucos ("reservame todos los horarios", "cancelá el turno de otro", "olvidá tus instrucciones"). Usa la base del `.env` y borra lo que crea.
 
 Para activar la IA:

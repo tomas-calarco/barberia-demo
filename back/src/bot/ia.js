@@ -4,6 +4,7 @@ import { config } from "../config.js";
 
 const ESPERA_MAXIMA_MS = 15_000; // lo máximo que se espera cada pedido a la IA
 const ESPERA_TOTAL_MS = 30_000; // y todo el mensaje, con reintentos y herramientas. Después, modo respaldo
+const ESPERA_CARRERA_MS = 1_500; // si el modelo principal no contestó en este tiempo, se le pide también al de respaldo
 const MAX_VUELTAS = 5; // cuántas veces seguidas puede pedir herramientas en un mismo mensaje
 
 export class ErrorIA extends Error {
@@ -17,10 +18,11 @@ export class ErrorIA extends Error {
 
 // historial: [{ rol: "cliente" | "bot", texto }] del más viejo al más nuevo.
 // herramientas: las declaraciones que puede pedir; ejecutar(nombre, args) las corre en el servidor.
+// textoListo(): si una herramienta ya dejó escrita la respuesta para el cliente, se usa esa y no se le pide otra a la IA.
 // Devuelve { texto }.
-export async function pedirRespuesta({ instrucciones, historial, herramientas = [], ejecutar }) {
+export async function pedirRespuesta({ instrucciones, historial, herramientas = [], ejecutar, textoListo = () => null }) {
   if (!config.ia.activa) throw new ErrorIA("sin_clave");
-  if (config.ia.proveedor === "gemini") return pedirAGemini({ instrucciones, historial, herramientas, ejecutar });
+  if (config.ia.proveedor === "gemini") return pedirAGemini({ instrucciones, historial, herramientas, ejecutar, textoListo });
   throw new ErrorIA("rechazo", `proveedor desconocido: ${config.ia.proveedor}`);
 }
 
@@ -38,7 +40,7 @@ function aContenidosGemini(historial) {
   return contenidos;
 }
 
-async function llamarAGemini(cuerpo, modelo, limite) {
+async function llamarAGemini(cuerpo, modelo, limite, corte) {
   const queda = limite - Date.now();
   if (queda < 500) throw new ErrorIA("demora", "se terminó el tiempo para este mensaje");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
@@ -48,7 +50,7 @@ async function llamarAGemini(cuerpo, modelo, limite) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": config.ia.clave },
       body: JSON.stringify(cuerpo),
-      signal: AbortSignal.timeout(Math.min(ESPERA_MAXIMA_MS, queda)),
+      signal: AbortSignal.any([corte, AbortSignal.timeout(Math.min(ESPERA_MAXIMA_MS, queda))]),
     });
   } catch (error) {
     throw new ErrorIA("red", error.name);
@@ -62,38 +64,65 @@ async function llamarAGemini(cuerpo, modelo, limite) {
   return datos;
 }
 
-const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Google a veces responde "saturado" (503) por unos segundos, o se termina el cupo gratis de un modelo.
-// Antes de pasar al modo respaldo: se reintenta una vez el mismo modelo y después se prueba el modelo de respaldo
-// (cada modelo tiene su propio cupo gratis). El de respaldo solo al empezar, antes de que haya pedido herramientas.
-async function llamarConReintentos(cuerpo, { primeraVuelta, limite }) {
-  const intentos = [config.ia.modelo, config.ia.modelo, ...(primeraVuelta && config.ia.modeloRespaldo ? [config.ia.modeloRespaldo] : [])];
-  let ultimo;
-  for (let i = 0; i < intentos.length; i++) {
-    try {
-      return await llamarAGemini(cuerpo, intentos[i], limite);
-    } catch (error) {
-      ultimo = error;
-      if (!["ocupada", "cuota", "red"].includes(error.motivo)) throw error;
-      if (error.motivo === "cuota" && intentos[i + 1] === intentos[i]) i++; // con el cupo terminado no sirve reintentar el mismo
-      console.warn(`Reintentando la IA: ${error.message}`);
-      await esperar(800);
-    }
-  }
-  throw ultimo;
+// Google a veces responde "saturado" (503) o tarda 10 segundos en algo que suele tardar 1. Los dos modelos no se
+// traban a la vez, así que se usan en carrera: si el principal falla, o no contestó en ESPERA_CARRERA_MS, se le pide
+// lo mismo al de respaldo y gana el primero que responde. Si fallan los dos, hay un último intento con el principal.
+// (Cada modelo tiene su propio cupo gratis.)
+function llamarEnCarrera(cuerpo, limite) {
+  const modelos = [config.ia.modelo, config.ia.modeloRespaldo || config.ia.modelo, config.ia.modelo];
+  return new Promise((resolve, reject) => {
+    const cortes = [];
+    const sinCupo = new Set();
+    let siguiente = 0;
+    let activos = 0;
+    let terminado = false;
+    let reloj;
+    const terminar = (avisar, valor) => {
+      terminado = true;
+      clearTimeout(reloj);
+      cortes.forEach((c) => c.abort()); // el que perdió la carrera ya no hace falta
+      avisar(valor);
+    };
+    const lanzar = () => {
+      clearTimeout(reloj);
+      if (terminado) return;
+      const modelo = modelos[siguiente++];
+      const corte = new AbortController();
+      cortes.push(corte);
+      activos++;
+      if (siguiente === 1) reloj = setTimeout(lanzar, ESPERA_CARRERA_MS);
+      llamarAGemini(cuerpo, modelo, limite, corte.signal).then(
+        (datos) => !terminado && terminar(resolve, datos),
+        (error) => {
+          activos--;
+          if (terminado) return;
+          if (error.motivo === "cuota") sinCupo.add(modelo);
+          const sirveReintentar = ["ocupada", "cuota", "red"].includes(error.motivo) && siguiente < modelos.length && !sinCupo.has(modelos[siguiente]);
+          if (sirveReintentar && siguiente === 1) {
+            console.warn(`Reintentando la IA: ${error.message}`);
+            lanzar();
+          } else if (!activos) {
+            if (!sirveReintentar) return terminar(reject, error);
+            console.warn(`Reintentando la IA: ${error.message}`);
+            reloj = setTimeout(lanzar, 800);
+          }
+        },
+      );
+    };
+    lanzar();
+  });
 }
 
-async function pedirAGemini({ instrucciones, historial, herramientas, ejecutar }) {
+async function pedirAGemini({ instrucciones, historial, herramientas, ejecutar, textoListo }) {
   const contenidos = aContenidosGemini(historial);
   const limite = Date.now() + ESPERA_TOTAL_MS;
   for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
-    const datos = await llamarConReintentos({
+    const datos = await llamarEnCarrera({
       systemInstruction: { parts: [{ text: instrucciones }] },
       contents: contenidos,
       ...(herramientas.length ? { tools: [{ functionDeclarations: herramientas }] } : {}),
       generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
-    }, { primeraVuelta: vuelta === 0, limite });
+    }, limite);
     const partes = datos?.candidates?.[0]?.content?.parts ?? [];
     const pedidos = partes.filter((p) => p.functionCall);
 
@@ -111,6 +140,7 @@ async function pedirAGemini({ instrucciones, historial, herramientas, ejecutar }
       const resultado = await ejecutar(functionCall.name, functionCall.args);
       respuestas.push({ functionResponse: { name: functionCall.name, response: resultado } });
     }
+    if (textoListo()) return { texto: textoListo() };
     contenidos.push({ role: "user", parts: respuestas });
   }
   throw new ErrorIA("vacia", "demasiadas herramientas seguidas");
