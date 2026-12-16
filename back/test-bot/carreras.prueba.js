@@ -102,3 +102,17 @@ test("en una charla muy larga se ven los últimos mensajes", async () => {
   assert.equal(mensajes.at(-1).texto, "m319");
   assert.ok(Number(mensajes[0].texto.slice(1)) < Number(mensajes.at(-1).texto.slice(1)));
 });
+
+test("si la IA se corta al pedir confirmación, el cliente no vio la pregunta: el próximo \"sí\" no vale", async () => {
+  const charla = await crear("corte");
+  const { fecha, hora } = await horarioLibre(1);
+  const servicio = await db.servicio.findFirst({ where: { activo: true } });
+  const datos = { fecha, hora, barbero: "cualquiera", servicio: servicio.nombre, nombre: "Prueba Corte", celular: `11${String(Date.now()).slice(-8)}` };
+  let vuelta = 0;
+  simularIA(() => (vuelta++ === 0 ? { partes: [{ functionCall: { name: "reservar_turno", args: datos } }] } : { corte: true }));
+  await recibirMensaje({ canal: "simulador", contacto: charla.contacto, texto: "Quiero un turno", ip: IP });
+  vuelta = 0;
+  simularIA(() => (vuelta++ === 0 ? { partes: [{ functionCall: { name: "reservar_turno", args: datos } }] } : { partes: [{ text: "¿Te lo confirmo?" }] }));
+  await recibirMensaje({ canal: "simulador", contacto: charla.contacto, texto: "sí", ip: IP });
+  assert.equal(await db.turno.count({ where: { charlaId: charla.id } }), 0);
+});

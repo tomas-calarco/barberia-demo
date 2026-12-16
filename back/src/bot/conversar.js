@@ -81,6 +81,8 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
       hecho = ejecutor.resultado.reservas ? "Tu turno quedó reservado ✅" : ejecutor.resultado.cancelaciones ? "Tu turno quedó cancelado ✅" : null;
       respuesta = hecho ? { texto: hecho, derivar: ejecutor.resultado.derivar, tarjeta: ejecutor.resultado.tarjeta } : await responderSinIA(db, limpio, { charla });
       modo = "respaldo";
+      // Si la IA se cortó antes de mostrar el resumen, el cliente no vio la pregunta: un "sí" ahora no confirma nada
+      if (!hecho) await db.charla.update({ where: { id: charla.id }, data: { pendiente: null } });
     }
     hecho ??= ejecutor.resultado.reservas || ejecutor.resultado.cancelaciones ? "si" : null;
   }

@@ -91,7 +91,7 @@ function turnoParaIA(t, ahora) {
   const { fecha, hora } = aLocal(t.inicio);
   return {
     turnoId: t.id,
-    dia: `${DIAS[diaDeLaSemana(fecha)]} ${fecha}`,
+    dia: `${DIAS[diaDeLaSemana(fecha)]} ${fechaCorta(fecha)}`,
     hora,
     barbero: t.barbero.nombre,
     servicio: t.servicio.nombre,
@@ -200,7 +200,7 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         const nombreBarbero = barberoId === "cualquiera" ? "el primero que esté libre" : (await db.barbero.findUnique({ where: { id: barberoId } })).nombre;
         return {
           requiereConfirmacion: true,
-          resumen: { dia: `${DIAS[diaDeLaSemana(datos.fecha)]} ${datos.fecha}`, hora: datos.hora, barbero: nombreBarbero, servicio: servicio.nombre, precio: pesos(servicio.precio), nombre: datos.nombre, celular: datos.celular },
+          resumen: { dia: `${DIAS[diaDeLaSemana(datos.fecha)]} ${fechaCorta(datos.fecha)}`, hora: datos.hora, barbero: nombreBarbero, servicio: servicio.nombre, precio: pesos(servicio.precio), nombre: datos.nombre, celular: datos.celular },
           instruccion: PEDIR_CONFIRMACION,
         };
       }
