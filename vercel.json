@@ -4,6 +4,7 @@
   "installCommand": "npm ci --include=dev --prefix front && npm ci --include=dev --prefix back",
   "buildCommand": "npm run build --prefix front && npm run vercel-build --prefix back",
   "outputDirectory": "front/dist",
+  "regions": ["gru1"],
   "functions": {
     "api/index.js": {
       "includeFiles": "back/node_modules/.prisma/client/**",
