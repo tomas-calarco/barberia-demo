@@ -6,7 +6,8 @@
   "outputDirectory": "front/dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "back/node_modules/.prisma/client/**"
+      "includeFiles": "back/node_modules/.prisma/client/**",
+      "maxDuration": 60
     }
   },
   "crons": [{ "path": "/api/cron/reiniciar-demo", "schedule": "0 6 * * *" }],

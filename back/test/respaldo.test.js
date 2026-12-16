@@ -19,6 +19,12 @@ test("entiende frases comunes, con o sin tildes y mayúsculas", () => {
   assert.equal(detectarTema("Buenas!"), "saludo");
 });
 
+test("solo pasa con una persona si lo piden de verdad", () => {
+  for (const t of ["quiero hablar con alguien", "pasame con un humano", "necesito una persona", "Persona"]) assert.equal(detectarTema(t), "persona", t);
+  assert.equal(detectarTema("quiero un turno para otra persona"), "sacarTurno");
+  assert.equal(detectarTema("cual es el horario de atención?"), "horarios");
+});
+
 test("si no entiende, no inventa un tema", () => {
   assert.equal(detectarTema("asdf qwerty"), null);
 });

@@ -21,13 +21,14 @@ export const mensajeParaCliente = (m) => ({ id: m.id, autor: m.autor, texto: m.t
 export async function verCharla({ canal, contacto }) {
   const charla = await db.charla.findUnique({
     where: { canal_contacto: { canal, contacto } },
-    include: { mensajes: { orderBy: { creado: "asc" }, take: 200, select: DATOS_MENSAJE }, atiende: { select: { nombre: true } } },
+    // Los últimos 200: se piden del más nuevo al más viejo y después se dan vuelta
+    include: { mensajes: { orderBy: [{ creado: "desc" }, { id: "desc" }], take: 200, select: DATOS_MENSAJE }, atiende: { select: { nombre: true } } },
   });
   if (!charla) {
     const { bienvenida } = await leerInfoBot(db);
     return { estado: "bot", atiende: null, mensajes: [{ id: 0, autor: "bot", texto: bienvenida, creado: new Date(), barbero: null }], botones: BOTONES };
   }
-  return { estado: charla.estado, atiende: charla.atiende?.nombre ?? null, mensajes: charla.mensajes.map(mensajeParaCliente), botones: charla.estado === "bot" ? BOTONES : [] };
+  return { estado: charla.estado, atiende: charla.atiende?.nombre ?? null, mensajes: charla.mensajes.reverse().map(mensajeParaCliente), botones: charla.estado === "bot" ? BOTONES : [] };
 }
 
 async function guardar(charlaId, autor, texto) {
@@ -54,6 +55,7 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
   if (charla.estado !== "bot") return { estado: charla.estado, modo: "pausa", nuevos: [mensajeParaCliente(delCliente)], botones: [] };
 
   let respuesta;
+  let hecho = null; // si en este mensaje se reservó o canceló algo
   let modo = "ia";
   // "Hablar con una persona" se resuelve siempre sin IA: es un botón y tiene que andar aunque la IA no
   if (detectarTema(limpio) === "persona" && limpio.length < 60) {
@@ -76,10 +78,24 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
       if (!(error instanceof ErrorIA)) throw error;
       if (error.motivo !== "sin_clave") console.warn(`Bot en modo respaldo: ${error.message}`);
       // Si la IA alcanzó a reservar o cancelar antes de fallar, eso quedó hecho: se avisa sin repetirlo
-      const hecho = ejecutor.resultado.reservas ? "Tu turno quedó reservado ✅" : ejecutor.resultado.cancelaciones ? "Tu turno quedó cancelado ✅" : null;
+      hecho = ejecutor.resultado.reservas ? "Tu turno quedó reservado ✅" : ejecutor.resultado.cancelaciones ? "Tu turno quedó cancelado ✅" : null;
       respuesta = hecho ? { texto: `${hecho} Escribí "Mis turnos" para ver el detalle.`, derivar: ejecutor.resultado.derivar } : await responderSinIA(db, limpio, { charla });
       modo = "respaldo";
     }
+    hecho ??= ejecutor.resultado.reservas || ejecutor.resultado.cancelaciones ? "si" : null;
+  }
+
+  // Mientras la IA pensaba, un barbero pudo tomar la charla: en ese caso no se la sacamos y el bot se calla
+  // (salvo que ya haya reservado o cancelado algo: eso el cliente lo tiene que saber).
+  const { count: sigueElBot } = await db.charla.updateMany({
+    where: { id: charla.id, estado: "bot" },
+    data: { estado: respuesta.derivar ? "derivada" : "bot", ultimoMensaje: new Date() },
+  });
+  if (!sigueElBot) {
+    const actual = await db.charla.findUnique({ where: { id: charla.id }, select: { estado: true } });
+    const nuevos = [mensajeParaCliente(delCliente)];
+    if (hecho) nuevos.push(mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto)));
+    return { estado: actual?.estado ?? "bot", modo: "pausa", nuevos, botones: [] };
   }
 
   const nuevos = [mensajeParaCliente(delCliente), mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto))];
@@ -88,6 +104,5 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
     estado = "derivada";
     nuevos.push(mensajeParaCliente(await guardar(charla.id, "sistema", AVISO_DERIVADA)));
   }
-  await db.charla.update({ where: { id: charla.id }, data: { estado, ultimoMensaje: new Date() } });
   return { estado, modo, nuevos, botones: estado === "bot" ? (respuesta.botones?.length ? respuesta.botones : BOTONES) : [] };
 }

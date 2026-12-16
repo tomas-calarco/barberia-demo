@@ -24,7 +24,16 @@ export default function Chat() {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null); // { texto, reintentar }
+  const campo = useRef(null);
   const [pendiente, setPendiente] = useState(null); // el mensaje del cliente mientras viaja
+
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = "Probá el bot de turnos · Barbería Oeste";
+    return () => {
+      document.title = anterior;
+    };
+  }, []);
 
   // Cargar la charla (o empezar una nueva si no hay código o el guardado ya no sirve)
   const cargar = useCallback(async (codigo) => {
@@ -51,17 +60,22 @@ export default function Chat() {
   const hayCharla = Boolean(charla?.mensajes?.some((m) => m.autor === "cliente"));
   useEffect(() => {
     if (!hayCharla || !contacto) return;
+    let vigente = true; // si se empieza otra charla o se manda un mensaje, lo que venía en camino ya no sirve
     const id = setInterval(async () => {
       if (document.visibilityState !== "visible" || enviando) return;
       try {
         const nueva = await api(`/chat/${contacto}`);
+        if (!vigente) return;
         // Con el bot se conservan los botones de la última respuesta (horarios, "Sí, confirmo"…) si no hay nada nuevo
         setCharla((c) => (nueva.estado === "bot" && c && nueva.mensajes.length === c.mensajes.length ? { ...c, quedan: nueva.quedan } : nueva));
       } catch {
         // sin conexión: se reintenta en la próxima vuelta
       }
     }, esperaPersona ? CADA_MS : CADA_MS * 3);
-    return () => clearInterval(id);
+    return () => {
+      vigente = false;
+      clearInterval(id);
+    };
   }, [hayCharla, esperaPersona, contacto, enviando]);
 
   async function enviar(mensaje) {
@@ -83,6 +97,9 @@ export default function Chat() {
     } finally {
       setPendiente(null);
       setEnviando(false);
+      // Con mouse o teclado, el foco vuelve al campo (el botón rápido que se tocó ya no existe).
+      // En pantallas táctiles no, para que no salte el teclado en cada respuesta.
+      if (matchMedia("(pointer: fine)").matches) campo.current?.focus({ preventScroll: true });
     }
   }
 
@@ -116,7 +133,7 @@ export default function Chat() {
 
       <section className="chat" aria-label="Chat con Barbería Oeste">
         <p className="chat-aviso chico">
-          <Info size={16} strokeWidth={1.5} aria-hidden="true" /> Es una demo: no es WhatsApp de verdad. No pongas datos reales.
+          <Info size={16} strokeWidth={1.5} aria-hidden="true" /> Es una demo: no es WhatsApp de verdad. No pongas datos reales: otros visitantes pueden leer la charla.
         </p>
         <header className="chat-cabeza">
           <span className="chat-avatar" aria-hidden="true">BO</span>
@@ -147,6 +164,7 @@ export default function Chat() {
           <label htmlFor="chat-texto" className="solo-lector">Escribí un mensaje</label>
           <input
             id="chat-texto"
+            ref={campo}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder={sinMensajes ? "Sin mensajes por hoy" : "Escribí un mensaje"}

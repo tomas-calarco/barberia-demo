@@ -202,7 +202,8 @@
   top: var(--e5);
   display: flex;
   flex-direction: column;
-  height: min(720px, calc(100dvh - 2 * var(--e5)));
+  /* que el campo para responder entre en la pantalla: se descuentan el título y las pestañas de arriba */
+  height: min(720px, calc(100dvh - 208px - var(--e5)));
   min-height: 420px;
   background: var(--chat-fondo);
   border: 1px solid var(--borde);
@@ -280,8 +281,16 @@
     padding-bottom: var(--e4);
   }
 
-  .panel-contenido:has(.con-charla) .panel-cabeza {
-    display: none;
+  /* oculto a la vista, pero los lectores de pantalla lo siguen encontrando */
+  .panel-contenido:has(.con-charla) .panel-cabeza,
+  .panel-contenido:has(.con-charla) .pestanas-wa {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .charla-wa {

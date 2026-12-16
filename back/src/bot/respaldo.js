@@ -15,9 +15,12 @@ const normalizar = (t) =>
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9ñ ]/g, " ");
 
-// En orden: la primera que coincide gana ("hablar con una persona" antes que "turno")
+// Pide que lo atienda alguien. No alcanza con la palabra "persona": "un turno para otra persona" o
+// "horario de atención" no son un pedido de hablar con un barbero.
+const PIDE_PERSONA = /\b(hablar|hablo|comunicar\w*|comunicame|contactar\w*|pasame|atienda)\b.*\b(persona|humano|alguien|barbero|encargado|dueno)\b|\b(quiero|necesito|prefiero) (a |con )?(una|un|alguna) (persona|humano)\b|^\s*(una )?(persona|humano)\s*$/;
+
+// En orden: la primera que coincide gana
 const TEMAS = [
-  { tema: "persona", palabras: ["persona", "humano", "alguien", "hablar con", "atencion"] },
   { tema: "misTurnos", palabras: ["mis turnos", "mi turno", "cancelar", "cancelo", "tengo turno"] },
   { tema: "sacarTurno", palabras: ["sacar turno", "turno", "reservar", "reserva", "agendar", "lugar", "disponible"] },
   { tema: "precios", palabras: ["precio", "cuanto", "sale", "cuesta", "valor", "servicio", "corte", "barba", "color"] },
@@ -29,6 +32,7 @@ const TEMAS = [
 
 export function detectarTema(texto) {
   const t = ` ${normalizar(texto)} `;
+  if (PIDE_PERSONA.test(t)) return "persona";
   return TEMAS.find(({ palabras }) => palabras.some((p) => t.includes(` ${p}`)))?.tema ?? null;
 }
 

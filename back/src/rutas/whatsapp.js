@@ -5,7 +5,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { AVISO_DERIVADA } from "../bot/conversar.js";
 import { guardarInfoBot, leerInfoBot, LIMITES_INFO } from "../bot/info.js";
-import { usoDeIAHoy } from "../bot/uso.js";
+import { puedeResponderEnDemo, usoDeIAHoy } from "../bot/uso.js";
 import { db } from "../db.js";
 import { ErrorConEstado } from "../middlewares/errores.js";
 import { esquemaId } from "../validaciones.js";
@@ -48,9 +48,9 @@ async function buscarCharla(idCrudo) {
 async function charlaParaPanel(id) {
   const c = await db.charla.findUnique({
     where: { id },
-    include: { atiende: { select: { id: true, nombre: true } }, mensajes: { orderBy: { creado: "asc" }, take: 300, select: DATOS_MENSAJE } },
+    include: { atiende: { select: { id: true, nombre: true } }, mensajes: { orderBy: [{ creado: "desc" }, { id: "desc" }], take: 300, select: DATOS_MENSAJE } },
   });
-  return { id: c.id, canal: c.canal, nombre: c.nombre, celular: c.celular, estado: c.estado, atiende: c.atiende, creado: c.creado, mensajes: c.mensajes.map(mensajeParaPanel) };
+  return { id: c.id, canal: c.canal, nombre: c.nombre, celular: c.celular, estado: c.estado, atiende: c.atiende, creado: c.creado, mensajes: c.mensajes.reverse().map(mensajeParaPanel) };
 }
 
 // Avisos que ve el cliente en la charla ("Martín se sumó a la charla")
@@ -78,6 +78,7 @@ const esquemaRespuesta = z.object({
 rutasWhatsapp.post("/charlas/:id/mensajes", async (req, res) => {
   const { texto } = esquemaRespuesta.parse(req.body);
   const charla = await buscarCharla(req.params.id);
+  if (req.barbero.cuentaDemo && !(await puedeResponderEnDemo(req.ip))) throw new ErrorConEstado(429, "Llegaste al tope de respuestas de hoy en la demo.");
   await tomar(charla, req.barbero);
   await db.mensaje.create({ data: { charlaId: charla.id, autor: "barbero", barberoId: req.barbero.id, texto } });
   await db.charla.update({ where: { id: charla.id }, data: { ultimoMensaje: new Date(), noLeidos: 0 } });

@@ -138,7 +138,7 @@ Reglas:
 - **Escritorio:** dos columnas, texto a la izquierda (no centrado) y el teléfono a la derecha. Izquierda: rótulo `micro` "DEMO", `h1` "Probá el bot de turnos", un párrafo de qué puede hacer (precios, sacar turno, ver y cancelar tus turnos, hablar con una persona) y un link discreto "Mirá la charla desde el panel del barbero". Derecha: el chat.
 - **Celular:** el chat ocupa la pantalla (alto `100dvh` menos el encabezado) y el texto queda en una línea arriba con un botón discreto "¿Qué es esto?".
 - **Marco del chat:** ancho máximo 400px, alto 680px en escritorio, `--chat-fondo`, borde 1px `--borde`, `--radio`. Es un panel, no un dibujo de teléfono (sin muesca ni botones falsos).
-- **Aviso fijo** arriba del chat, en `chico` `--texto-suave`: "Es una demo: no es WhatsApp de verdad. No pongas datos reales." (con ícono `Info`).
+- **Aviso fijo** arriba del chat, en `chico` `--texto-suave`: "Es una demo: no es WhatsApp de verdad. No pongas datos reales: otros visitantes pueden leer la charla." (con ícono `Info`).
 
 ### Componentes del chat
 
@@ -146,11 +146,11 @@ Reglas:
 - **Burbujas:** máximo 80% del ancho, padding 8px 12px, `--radio` con la esquina del lado del autor en 4px (sin "colita"). Texto `cuerpo` 15px/1.45. Hora abajo a la derecha en `micro` sin mayúsculas, `--chat-suave`, `tabular-nums`. Entre burbujas del mismo autor 4px; al cambiar de autor 12px.
   - Del otro lado: `--chat-superficie`, a la izquierda.
   - Propia: `--chat-propio`, a la derecha.
-  - Respuesta de un barbero (no del bot): arriba del texto, su nombre en `micro` `--chat-verde`.
+  - Respuesta de un barbero (no del bot): arriba del texto, su nombre en `micro` `--chat-verde` (sobre la burbuja propia, `--chat-verde-hover`, que llega a 4.5:1).
 - **Mensaje del sistema:** centrado, pill `--superficie-alta`, `chico` `--texto-suave`: "Te pasamos con una persona", "La charla volvió al asistente".
 - **Tarjeta de turno** (dentro de una burbuja, cuando el bot reserva o lista turnos): borde 1px `--borde`, `--radio-chico`, filas Día / Hora / Barbero / Servicio / Precio con `tabular-nums`. Rótulo `micro` "TURNO RESERVADO" en `--chat-verde`.
 - **Escribiendo…:** burbuja del otro lado con tres puntos `--chat-suave` que laten. Con `prefers-reduced-motion` no se mueven y dice "escribiendo…". Se anuncia con `aria-live="polite"`.
-- **Botones rápidos:** fila desplazable arriba del campo de texto: Precios, Sacar turno, Mis turnos, Hablar con una persona. Pill (`--radio-pill`), alto 36px, borde 1px `--chat-verde`, texto `--texto` `chico` peso 600, fondo transparente; hover fondo `--chat-propio`. Son botones de verdad (teclado y foco).
+- **Botones rápidos:** arriba del campo de texto (en celular, fila que se desliza; en escritorio, en varios renglones para que se vean todos): Precios, Sacar turno, Mis turnos, Hablar con una persona. Pill (`--radio-pill`), alto 36px, borde 1px `--chat-verde`, texto `--texto` `chico` peso 600, fondo transparente; hover fondo `--chat-propio`. Son botones de verdad (teclado y foco).
 - **Barra de escribir:** fondo `--chat-superficie`. Input pill de alto 44px (fondo `--chat-fondo`, borde `--borde`, con `<label>` solo para lectores: "Escribí tu mensaje") y botón redondo de 44px `--chat-verde` con ícono `SendHorizontal` en `--fondo` y `aria-label="Enviar"`. Deshabilitado mientras responde: fondo `--superficie-alta`.
 - **Contador de mensajes:** debajo de la barra, `micro` `--chat-suave`: "Te quedan 12 mensajes hoy". Al llegar al tope el input se deshabilita y el aviso pasa a `--aviso`.
 - **Errores:** burbuja de sistema con borde `--error` y botón discreto "Reintentar".

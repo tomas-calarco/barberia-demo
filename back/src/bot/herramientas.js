@@ -120,10 +120,13 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
     charla.pendiente = { clave, mensajeId };
     await db.charla.update({ where: { id: charla.id }, data: { pendiente: charla.pendiente } });
   }
-  async function olvidarPendiente() {
+  // Gasta la confirmación. Si llegan dos "sí" a la vez, la base deja pasar solo al primero.
+  async function usarConfirmacion(clave) {
     charla.pendiente = null;
-    await db.charla.update({ where: { id: charla.id }, data: { pendiente: null } });
+    const { count } = await db.charla.updateMany({ where: { id: charla.id, pendiente: { path: ["clave"], equals: clave } }, data: { pendiente: null } });
+    return count === 1;
   }
+  const YA_CONFIRMADO = { error: "Esa confirmación ya se usó. Consultá ver_mis_turnos para ver cómo quedó." };
 
   async function buscarBarbero(nombre) {
     if (!nombre || normalizar(nombre) === "cualquiera") return "cualquiera";
@@ -199,12 +202,12 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         };
       }
 
-      resultado.reservas += 1;
-      await olvidarPendiente();
+      if (!(await usarConfirmacion(firma))) return YA_CONFIRMADO;
       const turno = await reservar(
         { barbero: barberoId, fecha: datos.fecha, hora: datos.hora, servicioId: servicio.id, nombre: datos.nombre, celular: datos.celular, charlaId: charla.id },
         { origen: "bot", ahora },
       );
+      resultado.reservas += 1; // recién acá: si reservar falló, no se hizo nada
       await sumarIntento(clave);
       await db.charla.update({ where: { id: charla.id }, data: { nombre: datos.nombre, celular: datos.celular } });
       return { reservado: true, turno: turnoParaIA(turno, ahora) };
@@ -234,13 +237,13 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         const completo = await db.turno.findUnique({ where: { id: turno.id }, include: { barbero: true, servicio: true } });
         return { requiereConfirmacion: true, turno: turnoParaIA(completo, ahora), instruccion: PEDIR_CONFIRMACION };
       }
-      resultado.cancelaciones += 1;
-      await olvidarPendiente();
+      if (!(await usarConfirmacion(firma))) return YA_CONFIRMADO;
       const cancelado = await db.turno.update({
         where: { id: turno.id },
         data: { estado: "cancelado", ocupa: null }, // ocupa = null libera el horario
         include: { barbero: true, servicio: true },
       });
+      resultado.cancelaciones += 1;
       return { cancelado: true, turno: turnoParaIA(cancelado, ahora) };
     },
 
@@ -251,7 +254,7 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
   };
 
   async function ejecutar(nombre, args) {
-    const herramienta = herramientas[nombre];
+    const herramienta = Object.hasOwn(herramientas, nombre) ? herramientas[nombre] : null;
     if (!herramienta) return { error: `No existe la herramienta ${nombre}.` };
     try {
       return await herramienta(args ?? {});

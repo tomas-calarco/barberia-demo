@@ -125,3 +125,8 @@
   color: var(--texto-tenue);
   cursor: not-allowed;
 }
+
+/* Sobre la burbuja verde, el verde claro: el otro no llega al contraste mínimo */
+.burbuja-propia .burbuja-autor {
+  color: var(--chat-verde-hover);
+}

@@ -265,3 +265,11 @@
 .chat-quedan-tope a {
   color: var(--aviso);
 }
+
+/* Con mouse no se puede deslizar la fila: los botones pasan al renglón de abajo, así se ven todos */
+@media (min-width: 761px) {
+  .chat-botones {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}

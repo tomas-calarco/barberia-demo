@@ -14,7 +14,7 @@
     "db:reiniciar-demo": "node --env-file=.env prisma/reiniciar-demo.js",
     "db:desplegar": "prisma migrate deploy",
     "vercel-build": "prisma generate && node scripts/migrar-en-vercel.js",
-    "test:bot": "node --env-file=.env --test --test-concurrency=1 test-bot/seguridad-turnos.prueba.js"
+    "test:bot": "node --env-file=.env --test --test-concurrency=1 test-bot/seguridad-turnos.prueba.js test-bot/carreras.prueba.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -53,6 +53,12 @@ export async function gastarMensaje(ip) {
   return usados === null ? null : config.bot.topeVisitante - usados;
 }
 
+// Las cuentas de prueba del panel son públicas: se limita cuántas respuestas por día manda cada conexión,
+// para que nadie llene de mensajes las charlas de otros visitantes.
+const RESPUESTAS_DEMO = 60;
+export const puedeResponderEnDemo = async (ip) =>
+  (await sumarHasta(`panel-chat|${hoyLocal(new Date())}|${redDe(ip)}`, RESPUESTAS_DEMO)) !== null;
+
 // Reserva un mensaje del cupo general de la IA. false = se terminó por hoy (el bot sigue en modo respaldo).
 export const hayCupoDeIA = async () => (await sumarHasta(claveIA(), config.bot.topeDiario)) !== null;
 

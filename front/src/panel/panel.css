@@ -1144,3 +1144,15 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+
+/* Celulares muy angostos (320px): que entren la marca, el nombre y "Salir" */
+@media (max-width: 350px) {
+  .panel-lateral .marca-panel {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  .panel-usuario {
+    gap: var(--e2);
+  }
+}
