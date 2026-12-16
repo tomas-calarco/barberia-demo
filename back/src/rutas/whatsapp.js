@@ -35,8 +35,8 @@ rutasWhatsapp.get("/resumen", async (_req, res) => {
   res.json({ necesitanAtencion: await db.charla.count({ where: { estado: "derivada" } }) });
 });
 
-const DATOS_MENSAJE = { id: true, autor: true, texto: true, creado: true, barbero: { select: { nombre: true } } };
-const mensajeParaPanel = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, creado: m.creado, barbero: m.barbero?.nombre ?? null });
+const DATOS_MENSAJE = { id: true, autor: true, texto: true, tarjeta: true, creado: true, barbero: { select: { nombre: true } } };
+const mensajeParaPanel = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, tarjeta: m.tarjeta ?? null, creado: m.creado, barbero: m.barbero?.nombre ?? null });
 
 async function buscarCharla(idCrudo) {
   const id = esquemaId.parse(idCrudo);

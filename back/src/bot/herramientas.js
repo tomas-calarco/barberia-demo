@@ -7,6 +7,7 @@ import { ErrorConEstado } from "../middlewares/errores.js";
 import { estaBloqueado, sumarIntento } from "../seguridad/limite-intentos.js";
 import { cargarDia, libresDelDia } from "../turnos/disponibilidad.js";
 import { reservar } from "../turnos/reservar.js";
+import { armarTarjeta } from "./tarjeta.js";
 import { aLocal, diaDeLaSemana, diasReservables, llegaConAnticipacion, minutosDeHora, textoHora } from "../turnos/tiempo.js";
 import { esquemaCelular, esquemaFecha, esquemaHora } from "../validaciones.js";
 
@@ -106,17 +107,19 @@ function turnoParaIA(t, ahora) {
 // si en un mensaje POSTERIOR del cliente la IA vuelve a pedir exactamente lo mismo. Así la IA no puede
 // reservar ni cancelar "de una" aunque la apuren o la engañen en un solo mensaje.
 const soloNumeros = (c) => String(c).replace(/\D/g, "");
+const CON_TARJETA = "Debajo de tu mensaje el cliente ve una tarjeta con día, hora, barbero, servicio y precio. No repitas esos datos: escribí una sola oración corta.";
 const PEDIR_CONFIRMACION =
   "Todavía NO se hizo. Mostrale este resumen al cliente y preguntale si confirma. Si en su próximo mensaje dice que sí, llamá de nuevo a la herramienta con exactamente los mismos datos.";
 
 // mensajeId: el mensaje del cliente que se está respondiendo
-// Devuelve { ejecutar(nombre, args) → resultado, resultado: { derivar, botones, reservas, cancelaciones } }
+// Devuelve { ejecutar(nombre, args) → resultado, resultado: { derivar, botones, reservas, cancelaciones, tarjeta } }
 export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER, ahora = new Date() }) {
-  const resultado = { derivar: false, botones: null, reservas: 0, cancelaciones: 0 };
+  const resultado = { derivar: false, botones: null, reservas: 0, cancelaciones: 0, tarjeta: null };
 
   const confirmado = (clave) => charla.pendiente?.clave === clave && charla.pendiente.mensajeId < mensajeId;
   async function proponer(clave) {
     resultado.botones = ["Sí, confirmo", "No, quiero cambiar algo"];
+    resultado.tarjeta = null; // todavía no pasó nada: la pregunta va sola
     charla.pendiente = { clave, mensajeId };
     await db.charla.update({ where: { id: charla.id }, data: { pendiente: charla.pendiente } });
   }
@@ -210,7 +213,8 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
       resultado.reservas += 1; // recién acá: si reservar falló, no se hizo nada
       await sumarIntento(clave);
       await db.charla.update({ where: { id: charla.id }, data: { nombre: datos.nombre, celular: datos.celular } });
-      return { reservado: true, turno: turnoParaIA(turno, ahora) };
+      resultado.tarjeta = armarTarjeta("reservado", [turno]);
+      return { reservado: true, turno: turnoParaIA(turno, ahora), instruccion: CON_TARJETA };
     },
 
     async ver_mis_turnos() {
@@ -220,7 +224,10 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         orderBy: { inicio: "asc" },
         take: 10,
       });
-      return { turnos: turnos.map((t) => turnoParaIA(t, ahora)) };
+      if (!turnos.length) return { turnos: [] };
+      // Si en este mensaje ya se reservó o canceló, vale esa tarjeta
+      if (!resultado.reservas && !resultado.cancelaciones) resultado.tarjeta = armarTarjeta("lista", turnos);
+      return { turnos: turnos.map((t) => turnoParaIA(t, ahora)), instruccion: CON_TARJETA };
     },
 
     async cancelar_turno(args) {
@@ -244,7 +251,8 @@ export function crearEjecutor({ charla, ip, mensajeId = Number.MAX_SAFE_INTEGER,
         include: { barbero: true, servicio: true },
       });
       resultado.cancelaciones += 1;
-      return { cancelado: true, turno: turnoParaIA(cancelado, ahora) };
+      resultado.tarjeta = armarTarjeta("cancelado", [cancelado]);
+      return { cancelado: true, turno: turnoParaIA(cancelado, ahora), instruccion: CON_TARJETA };
     },
 
     async derivar_a_persona() {

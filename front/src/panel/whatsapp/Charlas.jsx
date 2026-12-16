@@ -2,6 +2,7 @@ import { ArrowLeft, Bot, Hand, SendHorizontal, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api.js";
+import TarjetaTurno from "../../componentes/TarjetaTurno.jsx";
 import { Actualizado, usarRefresco } from "../refresco.jsx";
 import { avisarCambioWhatsapp } from "./aviso.js";
 
@@ -252,6 +253,7 @@ function MensajesPanel({ mensajes }) {
             {!cliente && <span className="burbuja-autor">{m.autor === "bot" ? "Bot" : m.barbero}</span>}
             {cliente && <span className="solo-lector">Cliente: </span>}
             {m.texto}
+            {m.tarjeta && <TarjetaTurno tarjeta={m.tarjeta} />}
             <span className="burbuja-hora">{hora(m.creado)}</span>
           </div>
         );

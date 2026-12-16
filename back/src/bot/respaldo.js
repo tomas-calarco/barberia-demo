@@ -1,9 +1,10 @@
 // Modo respaldo: el bot sin IA. Responde con palabras clave y botones cuando falta la clave de la IA,
 // cuando se terminó el uso gratis del día o cuando la IA no contesta. Así la demo nunca queda rota.
 import { cargarDia, libresDelDia } from "../turnos/disponibilidad.js";
-import { aLocal, diaDeLaSemana, diasReservables, textoHora } from "../turnos/tiempo.js";
+import { diaDeLaSemana, diasReservables, textoHora } from "../turnos/tiempo.js";
 import { datosDelNegocio, textoHorarios, textoServicios } from "./contexto.js";
 import { filtroTurnosDelCliente } from "./herramientas.js";
+import { armarTarjeta } from "./tarjeta.js";
 
 export const BOTONES = ["Precios", "Sacar turno", "Mis turnos", "Hablar con una persona"];
 
@@ -79,26 +80,25 @@ async function respuestaTurnos(db, fecha, ahora = new Date()) {
 }
 
 // Turnos por delante reservados desde esta charla (los mismos que puede ver el bot con IA)
-async function textoMisTurnos(db, charla) {
+async function respuestaMisTurnos(db, charla) {
   const turnos = charla
     ? await db.turno.findMany({ where: { ...filtroTurnosDelCliente(charla), estado: "reservado", inicio: { gt: new Date() } }, include: { barbero: true, servicio: true }, orderBy: { inicio: "asc" } })
     : [];
-  if (!turnos.length) return "No tenés turnos reservados desde esta charla. Podés sacar uno en la página, en la sección Reservar 📅";
-  const lista = turnos.map((t) => { const { fecha, hora } = aLocal(t.inicio); return `- ${fecha.split("-").reverse().join("/")} a las ${hora} con ${t.barbero.nombre} (${t.servicio.nombre})`; });
-  return `Tus turnos:\n${lista.join("\n")}\nPara cancelar, tocá "Hablar con una persona" o usá el link del mail.`;
+  if (!turnos.length) return { texto: "No tenés turnos reservados desde esta charla. Podés sacar uno en la página, en la sección Reservar 📅", derivar: false };
+  return { texto: 'Esto es lo que tenés reservado. Para cancelar, tocá "Hablar con una persona".', derivar: false, tarjeta: armarTarjeta("lista", turnos) };
 }
 
-// Devuelve { texto, derivar, botones? } (derivar = true cuando el cliente pidió una persona)
+// Devuelve { texto, derivar, botones?, tarjeta? } (derivar = true cuando el cliente pidió una persona)
 export async function responderSinIA(db, texto, { charla = null } = {}) {
   const tema = detectarTema(texto);
   if (tema === "persona") return { texto: "Listo, le aviso a un barbero para que te responda por acá 🙌 Puede tardar un ratito.", derivar: true };
+  if (tema === "misTurnos") return respuestaMisTurnos(db, charla);
   const fecha = detectarDia(texto);
   if (tema === "sacarTurno" || (fecha && (tema === null || tema === "saludo"))) return { ...(await respuestaTurnos(db, fecha)), derivar: false };
 
   const { info, servicios, horarios } = await datosDelNegocio(db);
   const respuestas = {
     precios: `Estos son los precios 💈\n${textoServicios(servicios)}`,
-    misTurnos: tema === "misTurnos" ? await textoMisTurnos(db, charla) : "",
     horarios: `Atendemos:\n${textoHorarios(horarios)}`,
     direccion: `Estamos en ${info.direccion}`,
     pagos: `Medios de pago: ${info.mediosPago}`,

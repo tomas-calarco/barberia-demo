@@ -33,3 +33,17 @@ for (const ruta of ["", "/info", "/numeros"]) {
     await revisar(page, `panel${ruta}`);
   });
 }
+
+test("la tarjeta de turno se lee bien en el chat", async ({ page }) => {
+  const turno = { dia: "viernes 18/12", hora: "16:00", barbero: "Martín", servicio: "Corte", precio: "$14.000" };
+  await page.route(/\/api\/chat\/[\w-]{32}$/, async (r) => {
+    const original = await r.fetch();
+    const charla = await original.json();
+    charla.mensajes = ["reservado", "lista", "cancelado"].map((tipo, i) => ({ id: i + 1, autor: "bot", texto: "Listo", creado: new Date().toISOString(), barbero: null, tarjeta: { tipo, turnos: [turno] } }));
+    await r.fulfill({ response: original, json: charla });
+  });
+  await abrirChat(page);
+  await expect(page.locator(".tarjeta-turno")).toHaveCount(3);
+  await expect(page.locator(".tarjeta-turno").first()).toContainText(/Turno reservado.*viernes 18\/12.*16:00.*Martín.*Corte.*\$14\.000/s);
+  await revisar(page, "tarjeta");
+});

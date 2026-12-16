@@ -175,6 +175,9 @@ model Mensaje {
   barberoId Int? // si lo escribió un barbero
   barbero   Barbero?     @relation(fields: [barberoId], references: [id])
   texto     String
+  // Tarjeta con los datos del turno, armada por el servidor (no por la IA):
+  // { tipo: "reservado" | "cancelado" | "lista", turnos: [{ dia, hora, barbero, servicio, precio }] }
+  tarjeta   Json?
   creado    DateTime     @default(now())
 
   @@index([charlaId, creado])

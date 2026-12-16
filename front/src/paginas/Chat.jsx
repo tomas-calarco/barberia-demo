@@ -2,6 +2,7 @@ import { Info, RotateCcw, SendHorizontal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
+import TarjetaTurno from "../componentes/TarjetaTurno.jsx";
 import "../componentes/chat.css";
 import "./chat.css";
 
@@ -224,6 +225,7 @@ function Mensajes({ mensajes, pendiente, escribiendo, error }) {
             {m.autor === "barbero" && <span className="burbuja-autor">{m.barbero}</span>}
             <span className="solo-lector">{propia ? "Vos: " : m.autor === "barbero" ? "" : "Barbería Oeste: "}</span>
             {m.texto}
+            {m.tarjeta && <TarjetaTurno tarjeta={m.tarjeta} />}
             <span className="burbuja-hora">{m.id === "pendiente" ? "Enviando…" : hora(m.creado)}</span>
           </div>
         );

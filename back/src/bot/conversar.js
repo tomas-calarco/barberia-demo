@@ -13,9 +13,9 @@ export const MAX_LARGO_MENSAJE = 500; // los mensajes más largos se recortan
 export const AVISO_DERIVADA = "Te pasamos con una persona";
 const MENSAJES_PARA_LA_IA = 12; // solo los últimos: menos uso de la IA y menos lugar para trucos largos
 
-const DATOS_MENSAJE = { id: true, autor: true, texto: true, creado: true, barbero: { select: { nombre: true } } };
+const DATOS_MENSAJE = { id: true, autor: true, texto: true, tarjeta: true, creado: true, barbero: { select: { nombre: true } } };
 
-export const mensajeParaCliente = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, creado: m.creado, barbero: m.barbero?.nombre ?? null });
+export const mensajeParaCliente = (m) => ({ id: m.id, autor: m.autor, texto: m.texto, tarjeta: m.tarjeta ?? null, creado: m.creado, barbero: m.barbero?.nombre ?? null });
 
 // La charla tal como la ve el cliente. Si todavía no escribió nada, solo la bienvenida (no se guarda nada hasta el primer mensaje).
 export async function verCharla({ canal, contacto }) {
@@ -31,8 +31,8 @@ export async function verCharla({ canal, contacto }) {
   return { estado: charla.estado, atiende: charla.atiende?.nombre ?? null, mensajes: charla.mensajes.reverse().map(mensajeParaCliente), botones: charla.estado === "bot" ? BOTONES : [] };
 }
 
-async function guardar(charlaId, autor, texto) {
-  return db.mensaje.create({ data: { charlaId, autor, texto }, select: DATOS_MENSAJE });
+async function guardar(charlaId, autor, texto, tarjeta) {
+  return db.mensaje.create({ data: { charlaId, autor, texto, ...(tarjeta ? { tarjeta } : {}) }, select: DATOS_MENSAJE });
 }
 
 // Devuelve { estado, modo: "ia" | "respaldo" | "pausa", nuevos: [mensajes], botones }
@@ -73,13 +73,13 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
       });
       const historial = anteriores.reverse().map((m) => ({ rol: m.autor === "cliente" ? "cliente" : "bot", texto: m.texto }));
       const { texto: delBot } = await pedirRespuesta({ instrucciones: await armarInstrucciones(db), historial, herramientas: DECLARACIONES, ejecutar: ejecutor.ejecutar });
-      respuesta = { texto: delBot.slice(0, 2000), derivar: ejecutor.resultado.derivar, botones: ejecutor.resultado.botones };
+      respuesta = { texto: delBot.slice(0, 2000), derivar: ejecutor.resultado.derivar, botones: ejecutor.resultado.botones, tarjeta: ejecutor.resultado.tarjeta };
     } catch (error) {
       if (!(error instanceof ErrorIA)) throw error;
       if (error.motivo !== "sin_clave") console.warn(`Bot en modo respaldo: ${error.message}`);
       // Si la IA alcanzó a reservar o cancelar antes de fallar, eso quedó hecho: se avisa sin repetirlo
       hecho = ejecutor.resultado.reservas ? "Tu turno quedó reservado ✅" : ejecutor.resultado.cancelaciones ? "Tu turno quedó cancelado ✅" : null;
-      respuesta = hecho ? { texto: `${hecho} Escribí "Mis turnos" para ver el detalle.`, derivar: ejecutor.resultado.derivar } : await responderSinIA(db, limpio, { charla });
+      respuesta = hecho ? { texto: hecho, derivar: ejecutor.resultado.derivar, tarjeta: ejecutor.resultado.tarjeta } : await responderSinIA(db, limpio, { charla });
       modo = "respaldo";
     }
     hecho ??= ejecutor.resultado.reservas || ejecutor.resultado.cancelaciones ? "si" : null;
@@ -94,11 +94,11 @@ export async function recibirMensaje({ canal, contacto, texto, ip }) {
   if (!sigueElBot) {
     const actual = await db.charla.findUnique({ where: { id: charla.id }, select: { estado: true } });
     const nuevos = [mensajeParaCliente(delCliente)];
-    if (hecho) nuevos.push(mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto)));
+    if (hecho) nuevos.push(mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto, respuesta.tarjeta)));
     return { estado: actual?.estado ?? "bot", modo: "pausa", nuevos, botones: [] };
   }
 
-  const nuevos = [mensajeParaCliente(delCliente), mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto))];
+  const nuevos = [mensajeParaCliente(delCliente), mensajeParaCliente(await guardar(charla.id, "bot", respuesta.texto, respuesta.tarjeta))];
   let estado = "bot";
   if (respuesta.derivar) {
     estado = "derivada";
