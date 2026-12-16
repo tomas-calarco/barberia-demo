@@ -167,6 +167,7 @@ function FilaTurno({ turno, onCambio, resaltado }) {
           {turno.servicio} · <span className="numeros">{pesos(turno.precio)}</span>
           {turno.asignadoAlAzar && " · Eligió “Cualquiera”"}
           {turno.origen === "panel" && " · Cargado a mano"}
+          {turno.origen === "bot" && " · Por el bot de WhatsApp"}
         </p>
         {celular && (
           <p className="chico fila-contacto">

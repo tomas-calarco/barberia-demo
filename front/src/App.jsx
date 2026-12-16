@@ -3,6 +3,7 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import Encabezado from "./componentes/Encabezado.jsx";
 import Pie from "./componentes/Pie.jsx";
 import Cancelar from "./paginas/Cancelar.jsx";
+import Chat from "./paginas/Chat.jsx";
 import Inicio from "./paginas/Inicio.jsx";
 import NoEncontrada from "./paginas/NoEncontrada.jsx";
 import Reservar from "./paginas/Reservar.jsx";
@@ -14,6 +15,10 @@ import Numeros from "./panel/Numeros.jsx";
 import PanelLayout, { SoloAdmin } from "./panel/PanelLayout.jsx";
 import TodosLosTurnos from "./panel/TodosLosTurnos.jsx";
 import { SesionProvider } from "./panel/sesion.jsx";
+import Charlas from "./panel/whatsapp/Charlas.jsx";
+import InfoBot from "./panel/whatsapp/InfoBot.jsx";
+import NumerosBot from "./panel/whatsapp/NumerosBot.jsx";
+import WhatsappLayout from "./panel/whatsapp/WhatsappLayout.jsx";
 
 // El dashboard usa la librería de gráficos (pesada): se descarga solo cuando el admin lo abre
 const Dashboard = lazy(() => import("./panel/Dashboard.jsx"));
@@ -38,6 +43,7 @@ export default function App() {
       <Route element={<Publico />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/reservar" element={<Reservar />} />
+        <Route path="/chat" element={<Chat />} />
         <Route path="/turno/:codigo" element={<Cancelar />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>
@@ -49,6 +55,11 @@ export default function App() {
           <Route path="numeros" element={<Numeros />} />
           <Route path="turnos" element={<SoloAdmin><TodosLosTurnos /></SoloAdmin>} />
           <Route path="dashboard" element={<SoloAdmin><Suspense fallback={<p className="suave" role="status">Cargando…</p>}><Dashboard /></Suspense></SoloAdmin>} />
+          <Route path="whatsapp" element={<WhatsappLayout />}>
+            <Route index element={<Charlas />} />
+            <Route path="info" element={<SoloAdmin><InfoBot /></SoloAdmin>} />
+            <Route path="numeros" element={<SoloAdmin><NumerosBot /></SoloAdmin>} />
+          </Route>
           <Route path="ajustes" element={<SoloAdmin><Ajustes /></SoloAdmin>} />
         </Route>
       </Route>

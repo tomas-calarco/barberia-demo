@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Backend de Barbería Oeste: API de turnos, panel de barberos y panel de admin",
   "scripts": {
-    "dev": "node --watch-path=src --watch-path=.env --env-file=.env src/servidor.js",
+    "dev": "node --watch-path=src --env-file=.env src/servidor.js",
     "start": "node --env-file-if-exists=.env src/servidor.js",
     "test": "node --test",
     "db:generar": "prisma generate",
@@ -13,7 +13,8 @@
     "db:semilla": "node --env-file=.env prisma/semilla.js",
     "db:reiniciar-demo": "node --env-file=.env prisma/reiniciar-demo.js",
     "db:desplegar": "prisma migrate deploy",
-    "vercel-build": "prisma generate && node scripts/migrar-en-vercel.js"
+    "vercel-build": "prisma generate && node scripts/migrar-en-vercel.js",
+    "test:bot": "node --env-file=.env --test --test-concurrency=1 test-bot/seguridad-turnos.prueba.js test-bot/carreras.prueba.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

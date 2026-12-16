@@ -10,7 +10,7 @@ export const esquemaFecha = z.string().refine((f) => partesFecha(f) !== null, "F
 export const esquemaHora = z.string().refine((h) => minutosDeHora(h) !== null, "Hora inválida (formato HH:MM).");
 
 // Celular argentino: se aceptan espacios, guiones y +; tienen que quedar entre 8 y 15 números
-const esquemaCelular = z
+export const esquemaCelular = z
   .string()
   .trim()
   .transform((c) => c.replace(/[\s\-()]/g, ""))

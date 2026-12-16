@@ -474,8 +474,10 @@
     flex-direction: column;
     justify-content: center;
     gap: 2px;
+    min-width: 0; /* el admin tiene 6 pestañas: que entren en 375px */
     min-height: 56px;
-    font-size: 12px;
+    padding: 0 2px;
+    font-size: 11px;
   }
 
   .panel-link.active {
@@ -1117,4 +1119,40 @@
 
 .datos-demo code {
   white-space: nowrap;
+}
+
+/* Contador de "Necesita atención" en el menú */
+.panel-icono {
+  position: relative;
+  display: inline-flex;
+}
+
+.contador-nav {
+  position: absolute;
+  top: -6px;
+  right: -9px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radio-pill);
+  background: var(--primario);
+  color: var(--fondo);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Celulares muy angostos (320px): que entren la marca, el nombre y "Salir" */
+@media (max-width: 350px) {
+  .panel-lateral .marca-panel {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  .panel-usuario {
+    gap: var(--e2);
+  }
 }

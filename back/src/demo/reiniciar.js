@@ -68,7 +68,8 @@ export async function reiniciarDemo(db, { ahora = new Date() } = {}) {
     throw new Error("Esta base no es la de la demo (no tiene cuentas de prueba). No toco nada.");
   }
 
-  // 1. Borrar lo que cargaron los visitantes: turnos, bloqueos, barberos y servicios agregados
+  // 1. Borrar lo que cargaron los visitantes: charlas del bot, turnos, bloqueos, barberos y servicios agregados
+  await db.charla.deleteMany(); // sus mensajes se borran solos (onDelete: Cascade)
   await db.turno.deleteMany();
   await db.bloqueo.deleteMany();
   await db.intento.deleteMany();
@@ -76,7 +77,7 @@ export async function reiniciarDemo(db, { ahora = new Date() } = {}) {
   await db.servicio.deleteMany({ where: { nombre: { notIn: SERVICIOS.map((s) => s.nombre) } } });
   await db.horario.deleteMany({ where: { dia: { notIn: HORARIOS.map((h) => h.dia) } } });
 
-  // 2. Volver a los datos iniciales (horario, precios, barberos activos y contraseñas de prueba)
+  // 2. Volver a los datos iniciales (horario, precios, barberos activos, contraseñas de prueba e info del bot)
   await cargarDatosIniciales(db);
 
   // 3. Turnos inventados

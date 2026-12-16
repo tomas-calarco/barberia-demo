@@ -45,6 +45,28 @@ Para activarlos:
 
 Si faltan, todo anda igual pero no salen mails. Si un mail falla, la reserva o la cancelación se hacen igual.
 
+## Bot de WhatsApp (en construcción)
+
+Un asistente de chat que contesta preguntas de la barbería. Por ahora se prueba con un simulador en la página (no es WhatsApp de verdad); el código queda listo para sumar después la API oficial de Meta.
+
+- La IA es **Gemini** (Google AI Studio, nivel gratis). Se llama solo desde el servidor: la clave nunca llega al navegador.
+- Servicios, precios, horarios y barberos los toma de la base. El resto (dirección, medios de pago, políticas, preguntas frecuentes y bienvenida) lo edita el admin en **Panel > WhatsApp > Info del bot**.
+- **Modo respaldo:** si falta la clave, si se terminó el uso gratis del día o si la IA no contesta, el bot sigue andando con botones y palabras clave.
+- Si el cliente pide "Hablar con una persona", la charla queda como "Necesita atención" y el bot deja de responder en esa charla.
+- **Topes por día:** en la demo, 20 mensajes por visitante con contador a la vista; sin `MODO_DEMO`, 200 y sin contador, solo contra abusos (se cuenta por conexión, así que "Empezar de nuevo" no lo reinicia) y 500 respuestas de la IA en total; después sigue en modo respaldo. Se cambian con `BOT_TOPE_VISITANTE` y `BOT_TOPE_DIARIO`. El uso del día se ve en **Panel > WhatsApp > Números del bot**.
+- **Turnos desde el chat:** el bot consulta horarios libres, reserva, muestra y cancela turnos. Todo lo valida el servidor (`back/src/bot/herramientas.js`), no la IA:
+  - Reservar y cancelar van en dos pasos: el servidor guarda lo propuesto y recién lo hace si el cliente confirma en un mensaje posterior.
+  - Máximo 1 turno por delante por charla y por celular, 1 reserva y 1 cancelación por mensaje, y el mismo límite por conexión que la página.
+  - En el simulador el celular no está verificado: el cliente solo ve y cancela los turnos reservados desde su propia charla. (Con WhatsApp real el número lo verifica Meta.)
+- Pruebas en el navegador (carpeta `pruebas/`, con Playwright): `npm install` y `npm run instalar-navegador` la primera vez, después `npm test`. Abren el chat y el panel en tamaño compu y celular, y revisan contraste y accesibilidad con axe. Van con la IA apagada (no gastan cupo), usan la base del `.env` y borran lo que crean.
+- `npm run test:bot` (en `back/`) prueba esas reglas y charlas con trucos ("reservame todos los horarios", "cancelá el turno de otro", "olvidá tus instrucciones"). Usa la base del `.env` y borra lo que crea.
+
+Para activar la IA:
+
+1. Entrá a https://aistudio.google.com/apikey con una cuenta de Google y tocá **Create API key**.
+2. Pegala en `back/.env` como `GEMINI_API_KEY=` (y en Vercel, en **Settings > Environment Variables**). Nunca en el código.
+3. Opcional: `GEMINI_MODELO` para elegir otro modelo (por defecto `gemini-3.5-flash-lite`).
+
 ## Modo demo
 
 Con `MODO_DEMO=true` en el `.env`:

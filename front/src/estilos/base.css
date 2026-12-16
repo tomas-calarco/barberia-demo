@@ -14,6 +14,14 @@
   --aviso: #facc15;
   --error: #f87171;
 
+  /* Bot de WhatsApp: solo adentro del chat (ver DESIGN.md) */
+  --chat-fondo: #111814;
+  --chat-superficie: #1a2620;
+  --chat-propio: #1d4a36;
+  --chat-suave: #a9b8af;
+  --chat-verde: #3dbe85;
+  --chat-verde-hover: #62d29f;
+
   --radio-chico: 6px;
   --radio: 10px;
   --radio-pill: 999px;
