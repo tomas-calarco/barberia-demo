@@ -18,7 +18,7 @@ export default defineConfig({
     // Mientras programamos, todo lo que empieza con /api se lo pasamos al backend (back/, puerto 3000).
     // Así el navegador ve una sola dirección (localhost:5180) y la cookie de sesión del panel funciona.
     proxy: {
-      "/api": "http://localhost:3000",
+      "/api": process.env.API_LOCAL || "http://localhost:3000", // API_LOCAL: la usan las pruebas automáticas
     },
   },
 });
